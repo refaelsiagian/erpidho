@@ -1,0 +1,1097 @@
+# DRAFT REVISI LENGKAP BAB I – BAB V — ERPIDHO
+**Sistem Informasi Enterprise Terintegrasi Berbasis Web Responsif ERPIDHO (Studi Kasus: Usaha Ridho Gipsum)**
+
+> Dokumen ini merupakan naskah revisi lengkap **Abstrak dan Bab I–V** yang telah diselaraskan sepenuhnya dengan:
+> 1. Implementasi kode aktual aplikasi Laravel **ERPIDHO** (termasuk peran **`Superadmin`** & **`Admin`**, fitur pembatalan status `Dibatalkan`, edit nominal gaji `Belum Dibayar`, validasi proyek `Selesai` sebelum penggajian, pelarangan material ganda `distinct`, dan 4 tabel rekap Laporan Operasional).
+> 2. Perbaikan seluruh temuan audit dokumen ([PRD Erphido.pdf](../PRD%20Erphido.pdf)), penomoran tabel berurutan (`Tabel 1`–`Tabel 18`), pemetaan eksplisit Area Fungsional ↔ Kebutuhan Fungsional ↔ Modul Antarmuka, **Diagram Konteks (DFD Level 0)**, **DFD Level 1**, **DFD Level 2 lengkap untuk seluruh Proses 1.0–6.0**, serta **ER-Diagram** dalam format **Mermaid**.
+
+---
+
+## ABSTRAK
+
+Perkembangan teknologi informasi mendorong pelaku usaha di sektor perdagangan material bangunan dan jasa konstruksi untuk meninggalkan pencatatan manual menuju sistem digital yang terintegrasi. **Usaha Ridho Gipsum**, yang bergerak di bidang penjualan material gipsum/PVC/rangka/aksesoris serta layanan jasa pemasangan borongan, menghadapi kendala operasional berupa pencatatan stok, transaksi penjualan, dan rekapitulasi gaji karyawan tukang yang masih dilakukan secara manual sehingga menyita waktu dan rawan kekeliruan. Selain itu, pengelolaan toko secara mandiri oleh pengelola kerap mengakibatkan penutupan toko fisik secara tidak terencana saat keluar mengantar barang ke lokasi proyek. Oleh karena itu, diperlukan sebuah sistem informasi *enterprise* berbasis *web responsive* yang dapat mengintegrasikan seluruh data proses bisnis operasional serta mudah diakses melalui *smartphone* maupun komputer.
+
+Pada proyek ini dibangun **Sistem Informasi Enterprise Terintegrasi Berbasis Web Responsif ERPIDHO** dengan pendekatan *clean slate* yang mencakup pengelolaan autentikasi dan data master berbasis peran (`Superadmin` dan `Admin`), transaksi penjualan langsung (POS) dan pesanan paket borongan secara terpisah, pemantauan persediaan secara *real-time* beserta peringatan dini batas stok minimum, pengadaan bahan baku ke *supplier*, penjadwalan pengiriman barang dengan deteksi bentrok waktu dua tingkat, penggajian karyawan tukang untuk proyek berstatus `Selesai`, pembatalan transaksi/proyek/jadwal/pengadaan terkendali khusus `Superadmin`, hingga pelaporan operasional berbasis kas (*cash-basis*) beserta ekspor dokumen PDF. Pengembangan sistem ini menggunakan metodologi SDLC *Waterfall* dan diimplementasikan dengan bahasa pemrograman **PHP 8.5** (*framework* **Laravel 13**), antarmuka **HTML5**, **Tailwind CSS v4**, **Alpine.js**, dan **Vite**, pustaka **`barryvdh/laravel-dompdf`** untuk pencetakan PDF, serta skema basis data relasional portabel **SQLite** (pengembangan lokal) dan **Supabase PostgreSQL** (produksi), yang telah terverifikasi melalui **34 *automated tests* PHPUnit (218 *assertions*)**.
+
+---
+
+# BAB I
+# PENDAHULUAN
+
+## 1.1 Profil Mitra Enterprise
+**Usaha Ridho Gipsum** merupakan entitas bisnis UMKM yang bergerak di bidang perdagangan material bangunan, khususnya produk gipsum (papan gipsum, rangka furing/hollow, lis profil, *cornice*, dan aksesori pendukung) serta plafon dan dinding PVC, sekaligus menyediakan layanan jasa borongan pemasangan instalasi di lokasi pelanggan.
+
+Skala operasional usaha berpusat pada satu lokasi toko fisik dengan jangkauan pelayanan utama mencakup area satu kabupaten dan sesekali menangani proyek pemasangan hingga luar kota. Tata kelola usaha dijalankan oleh pemilik sebagai pengambil keputusan utama (**`Superadmin`**) dibantu oleh pengelola harian dari pihak keluarga (**`Admin`**), serta mendayagunakan karyawan tukang untuk mengeksekusi pengerjaan fisik instalasi gipsum dan PVC di lapangan.
+
+## 1.2 Identifikasi Permasalahan Bisnis
+Berdasarkan hasil investigasi dan observasi operasional pada Usaha Ridho Gipsum, ditemukan empat permasalahan bisnis utama (*pain points*):
+
+1. **Dilema Penutupan Toko Fisik:** Toko dikelola secara mandiri oleh `Superadmin` dan `Admin` tanpa karyawan kasir tetap. Ketika pengantar barang harus keluar menuju lokasi proyek, toko fisik berisiko tutup sementara sehingga kehilangan potensi penjualan dari pembeli yang datang langsung.
+2. **Pencatatan Administrasi dan Stok Masih Manual:** Seluruh alur pencatatan stok material, pemesanan ke *supplier*, dan pembuatan nota penjualan masih berbasis buku kertas/nota manual, sehingga pemantauan sisa stok tidak akurat dan menyulitkan deteksi barang hampir habis (*reorder point*).
+3. **Pengolahan Gaji Karyawan Tukang Menyita Waktu & Rawan Kesalahan:** Rekapitulasi pengerjaan proyek dan kalkulasi upah tukang sebelumnya dihitung manual dari tumpukan nota fisik seusai pekerjaan selesai, yang menyita waktu dan rawan selisih perhitungan.
+4. **Pencatatan Transaksi Belum Terpisah Secara Sistemis:** Belum ada pemisahan terstruktur antara pembelian material langsung (*direct purchase* / POS) dan pesanan paket borongan (material + jasa pemasangan + pengiriman), termasuk pelacakan piutang dan kendali pembatalan transaksi.
+
+## 1.3 Asumsi, Kebutuhan, dan Limitasi
+- **Kebutuhan Sistem:**
+  - Membangun aplikasi berbasis *Responsive Web Application* bernama **ERPIDHO** yang ringan, berbiaya efisien (*low-cost*), serta dapat diakses melalui peramban *smartphone* maupun komputer/laptop.
+  - Mengotomatiskan pencatatan stok *real-time* secara atomik, pemisahan jenis transaksi (POS vs. Borongan), penjadwalan pengiriman barang, pengelolaan penggajian tukang pada proyek `Selesai`, pengadaan stok kritis ke *supplier*, serta pelaporan operasional berbasis kas.
+- **Asumsi Proyek:**
+  - `Superadmin` dan `Admin` memiliki perangkat (*smartphone*/laptop) serta koneksi internet yang stabil untuk mengakses sistem saat di toko maupun di lapangan.
+  - Data awal persediaan material, daftar harga, pelanggan, *supplier*, dan karyawan tukang tersedia untuk diinput ke sistem.
+  - Karyawan tukang melaporkan penyelesaian pengerjaan proyek lapangan kepada `Superadmin` agar status proyek dapat diverifikasi `Selesai` sebelum diproses gajinya.
+- **Limitasi Proyek (*Constraints*):**
+  - Pengembangan sistem terbatas pada aplikasi *Web Responsive* dan tidak mencakup pembuatan aplikasi *mobile native* (Android APK / iOS App Store).
+  - Sistem difokuskan pada enam cakupan fungsional utama (**Autentikasi & Data Master**, **Penjualan & Borongan**, **Penjadwalan Pengiriman**, **Penggajian Tukang**, **Pengadaan & Pemantauan Stok**, serta **Pelaporan Operasional**), dan tidak mencakup fitur absensi digital karyawan toko maupun *marketing automation*.
+
+## 1.4 Tujuan Proyek
+1. **Digitalisasi & Otomasi Operasional Toko:** Mengubah pencatatan manual stok, pengadaan bahan, transaksi penjualan, penjadwalan kirim, dan penggajian tukang menjadi sistem digital terintegrasi.
+2. **Penertiban Alur Penggajian Tukang:** Memastikan penggajian tukang hanya diproses pada proyek borongan yang telah diverifikasi `Selesai`, mencegah slip ganda, menyediakan fitur edit nominal saat `Belum Dibayar`, dan menerbitkan Slip Gaji PDF.
+3. **Pemisahan Pencatatan Jenis Pesanan & Kendali Internal:** Membedakan secara sistemis antara transaksi penjualan eceran (`TRX-`) dan pesanan paket borongan (`BRN-`), disertai pemisahan hak akses **`Superadmin`** dan **`Admin`**, kunci status satu arah, serta fitur pembatalan non-destruktif (`Dibatalkan`) khusus `Superadmin`.
+4. **Aksesibilitas Mobile & Efisiensi Penjadwalan:** Memungkinkan pemantauan stok kritis, omzet, piutang, dan jadwal pengantaran secara *real-time* melalui *smartphone* maupun komputer kasir.
+
+## 1.5 Measurable Outcomes / Business Criteria
+1. **Akurasi Stok 100%:** Pemotongan stok saat transaksi, pemulihan stok saat pembatalan transaksi, dan penambahan stok saat penerimaan pengadaan tercatat secara atomik (`lockForUpdate()`) dan terhubung dengan peringatan dini *reorder point* (`stok_sisa <= batas_minimum`).
+2. **Ketertiban Penggajian & Akurasi Kas:** Pengeluaran gaji hanya masuk laporan keuangan setelah berstatus `Dibayar` dengan `tanggal_dibayar >= tanggal_diproses`.
+3. **Penyimpanan Transaksi Terstruktur & Auditabel:** Seluruh transaksi POS, borongan, jadwal pengiriman, dan pengadaan tersimpan terstruktur; pembatalan tidak menghapus jejak histori melainkan mengunci status menjadi `Dibatalkan`.
+4. **Optimasi Penjadwalan Pengiriman:** Validasi bentrok dua tingkat mencegah jadwal bertabrakan di jam yang sama dan mendokumentasikan alasan toleransi selisih ≤ 1 jam pada `catatan_bentrok`.
+
+## 1.6 Pendekatan Pembangunan Sistem
+Pendekatan yang dipilih adalah **Pengembangan Sistem Kustom (*Clean Slate Approach*)** berbasis *Web Responsive Application* menggunakan metodologi **SDLC *Waterfall*** (analisis kebutuhan, perancangan data dan antarmuka, implementasi, pengujian otomatis & UAT, hingga *deployment*). Pendekatan kustom dipilih karena perangkat lunak ERP komersial siap pakai (seperti Odoo atau ERPNext) memiliki kompleksitas dan biaya lisensi yang terlalu tinggi dibandingkan kebutuhan spesifik UMKM Usaha Ridho Gipsum.
+
+---
+
+# BAB II
+# ANALISIS KEBUTUHAN SISTEM
+
+## 2.1 Requirement Gathering Technique
+Dalam mengidentifikasi dan mengumpulkan kebutuhan sistem pada Usaha Ridho Gipsum, digunakan **dua** kombinasi teknik utama:
+
+1. **Wawancara Terstruktur & Mendalam (*In-depth Interview*):**
+   - **Responden:** Pemilik Usaha Ridho Gipsum (`Superadmin`) dan anggota keluarga pengelola operasional toko (`Admin`).
+   - **Fokus:** Menggali profil bisnis, proses transaksi penjualan langsung dan borongan, kendala toko fisik yang tutup sementara saat pengantaran barang/tukang, mekanisme pembayaran upah tukang di lapangan, serta kebutuhan kendali pembatalan, pelunasan, dan laporan kas.
+2. **Analisis Dokumen & Artefak (*Document Analysis*):**
+   - **Fokus:** Memeriksa dokumen manual yang digunakan usaha, meliputi nota penjualan kertas, buku rekap stok material, catatan pesanan ke *supplier*, dan catatan upah tukang untuk ditransformasikan menjadi skema entitas basis data yang terstruktur.
+
+## 2.2 Analisis Proses Bisnis dan Area Fungsional Enterprise
+Sistem ERPIDHO mencakup **7 Area Fungsional** bisnis dan pendukung operasional berikut (melengkapi 5 area bisnis inti dengan area keuangan/pelaporan dan administrasi sistem sesuai standar ERP):
+
+1. **Area Penjualan & Layanan Pelanggan (*Sales & CRM*):**
+   - Mengelola data pelanggan (`PLG-XXXX`) beserta dua kategori transaksi secara terpisah: (a) **Penjualan Langsung (POS)** untuk pembelian material eceran (dengan opsi *Perlu Pengiriman* dan input `biaya_pengiriman` saat *checkout*, serta pilihan *Pelanggan Umum*, pelanggan terdaftar, atau tambah pelanggan baru), dan (b) **Pesanan Paket Borongan** (alokasi material unik beserta `biaya_jasa` pemasangan dan `biaya_pengiriman`).
+   - Mencatat metode pembayaran (`Tunai`, `Transfer`, `QRIS`), status pelunasan (`Lunas`, `Belum Lunas`), dan `tanggal_lunas`. Hanya `Superadmin` yang berhak memverifikasi proyek `Selesai`, mengembalikan status `Lunas → Belum Lunas`, atau membatalkan transaksi/borongan (`Dibatalkan`, entri tetap tersimpan dan stok material dikembalikan).
+2. **Area Persediaan & Gudang (*Inventory Management*):**
+   - Memotong `stok_sisa` material secara otomatis dan atomik saat transaksi POS/Borongan dibuat, melarang pemilihan material ganda dalam satu transaksi (`distinct`), memulihkan stok saat pembatalan oleh `Superadmin`, serta memicu peringatan dini apabila `stok_sisa <= batas_minimum`.
+3. **Area Pengadaan (*Procurement*):**
+   - Mengelola data master **Supplier** (`SUP-XXX`), mencatat pesanan pengadaan bahan baku (`PGD-XXXXXX`) dengan tombol pintas pengisian otomatis material stok kritis, menambah stok dan memperbarui `harga_beli` saat dikonfirmasi `Diterima` (disertai peringatan jika `harga_beli > harga_jual`), serta mendukung pembatalan PO berstatus `Dipesan` oleh `Superadmin`.
+4. **Area Penggajian Karyawan Tukang (*Human Resource / Payroll Management*):**
+   - Mengelola data master **Karyawan Tukang** (`TKG-XXX`) beserta status keaktifan (`Aktif`/`Nonaktif`).
+   - Menugaskan satu atau beberapa tukang aktif pada proyek borongan yang **sudah berstatus `Selesai`** dengan input nominal `total_gaji` manual, `catatan` opsional, `tanggal_diproses`, serta `tanggal_dibayar` (`>= tanggal_diproses` dan `<= hari ini`). Selama status masih `Belum Dibayar`, `Superadmin` dapat mengedit nominal/catatan gaji; setelah ditandai `Dibayar`, status terkunci permanen.
+5. **Area Penjadwalan & Pengiriman (*Scheduling & Delivery*):**
+   - Mengelola jadwal logistik (`JDW-XXXXXX`) untuk pesanan borongan berstatus `Menunggu`/`Berjalan` atau transaksi POS aktif beropsi `perlu_pengiriman = true` (maksimal 1 jadwal aktif per pesanan).
+   - Mencegah bentrokan jadwal dengan validasi dua tingkat (blokir keras jika jam sama persis; peringatan konfirmasi jika selisih ≤ 1 jam yang dicatat ke `catatan_bentrok`), mengontrol status maju `Terjadwal → Dikirim → Selesai`, serta menyediakan pembatalan jadwal khusus `Superadmin`.
+6. **Area Keuangan & Pelaporan Operasional (*Finance & Operational Reporting*):**
+   - Merekapitulasi arus kas masuk (`tanggal_lunas`), pengeluaran pengadaan bahan (`tanggal_terima`), pengeluaran gaji tukang (`tanggal_dibayar`), posisi piutang pelanggan, kewajiban gaji tertunggak, serta posisi sisa stok material pada Dashboard dan Laporan Operasional (Web & PDF).
+7. **Area Administrasi Sistem & Pengendalian Akses (*System Administration & Access Control*):**
+   - Mengelola autentikasi pengguna (`USR-XXX`), pembatasan hak akses berbasis peran (**`Superadmin`** dan **`Admin`**), serta integritas data master sistem.
+
+### Matriks Keterlacakan (*Traceability Matrix*): Area Fungsional, Kebutuhan Fungsional, & Pengelompokan Modul Bab IV
+Untuk menjaga konsistensi antarbab pada dokumen ini, keterkaitan antara **Area Fungsional Bisnis (Bab II)**, **Kebutuhan Fungsional (Bab III)**, dan **Pengelompokan Modul ERP pada Perancangan Antarmuka (Bab IV)** dipetakan sebagai berikut:
+
+| Area Fungsional (Bab II) | Kebutuhan Fungsional & Proses DFD (Bab III) | Pengelompokan Modul ERP (Bab IV) |
+| :--- | :--- | :--- |
+| Area Administrasi Sistem & Pengendalian Akses | `FR-01` Mengelola Autentikasi & Data Master (`Proses 1.0`) | Autentikasi, Data Master (`4.1`) & **Modul CRM** (`4.6`, untuk Pelanggan) |
+| Area Penjualan & Layanan Pelanggan (*Sales & CRM*) | `FR-02` Mengelola Penjualan & Pesanan Borongan (`Proses 2.0`) | **Modul Sales / POS** (`4.9`) & **Modul CRM** (`4.6`) |
+| Area Penjadwalan & Pengiriman (*Scheduling & Delivery*) | `FR-03` Mengelola Penjadwalan Pengiriman (`Proses 3.0`) | **Modul SCM** (`4.7`, bagian Jadwal Pengiriman) |
+| Area Penggajian Karyawan Tukang (*HR / Payroll*) | `FR-04` Mengelola Penggajian Tukang (`Proses 4.0`) | **Modul HRM** (`4.8`) |
+| Area Persediaan & Gudang + Area Pengadaan | `FR-05` Mengelola Pengadaan & Pemantauan Stok (`Proses 5.0`) | **Modul SCM** (`4.7`, bagian Material & Pengadaan) |
+| Area Keuangan & Pelaporan Operasional (*Finance*) | `FR-06` Mengelola Pelaporan Operasional (`Proses 6.0`) | Dashboard & Pelaporan Operasional (`4.1` & `4.9`) |
+
+## 2.3 Identifikasi Persona
+
+### 2.3.1 Identifikasi Stakeholder / Partisipan Proyek
+
+**Tabel 1. Partisipan Proyek**
+
+| No | Jenis Partisipan | Fungsi Kritis / Tanggung Jawab |
+| :---: | :--- | :--- |
+| 1 | *Project Sponsor* | Pemilik Usaha Ridho Gipsum; memberikan otorisasi proyek, menyetujui cakupan (*scope*), dan menjadi pengambil keputusan bisnis utama. |
+| 2 | *End-Users* (`Superadmin` & `Admin`) | **`Superadmin`** (Pemilik usaha) memiliki akses penuh termasuk data master sensitif (Material, Tukang, Supplier, Pengguna), verifikasi proyek `Selesai`, penggajian & edit nominal gaji tukang, koreksi status `Lunas → Belum Lunas`, pembatalan POS/Borongan/Pengiriman/Pengadaan, serta akses Laporan Operasional. **`Admin`** (Pengelola harian/keluarga) mengoperasikan kasir (POS), pesanan borongan, data pelanggan, penjadwalan pengiriman, pengadaan stok, dan melihat daftar material. |
+| 3 | *Karyawan Tukang* | Tenaga kerja fisik instalasi gipsum/PVC di lapangan; melaporkan penyelesaian pekerjaan kepada `Superadmin` dan menerima Slip Gaji PDF. *(Tidak memiliki akun login sistem).* |
+| 4 | *Customers* (Pelanggan) | Pembeli material langsung di toko maupun pemesan paket instalasi borongan; menerima Nota PDF. *(Tidak memiliki akun login sistem).* |
+| 5 | *Project Manager* | Ketua Tim Pengembang; mengelola alur pengerjaan proyek, jadwal *milestone*, dan koordinasi dengan mitra. |
+| 6 | *Project Team* | Anggota Tim Pengembang; melaksanakan analisis sistem, perancangan basis data, pengodean aplikasi web, dan pengujian. |
+
+### 2.3.2 Identifikasi Event
+- **External Event (Kejadian Eksternal):**
+  1. Pelanggan melakukan pembelian material langsung di toko (*Direct Order*, dengan atau tanpa opsi antar).
+  2. Pelanggan memesan paket borongan pemasangan gipsum/PVC.
+  3. Pelanggan melunasi tagihan tertunggak (`Belum Lunas → Lunas`).
+  4. *Supplier* mengirimkan bahan baku pesanan toko sehingga pengadaan dikonfirmasi diterima (`Dipesan → Diterima`).
+  5. Karyawan tukang melaporkan penyelesaian pengerjaan proyek di lapangan agar `Superadmin` memverifikasi status proyek `Selesai` lalu memproses gajinya.
+  6. Permintaan pembatalan pesanan, jadwal pengiriman, atau PO pengadaan yang dieksekusi oleh `Superadmin`.
+- **Temporal Event (Kejadian Berdasarkan Waktu):**
+  1. Pemantauan harian (*Dashboard*): Sistem menghitung **Pemasukan Lunas Hari Ini** (`tanggal_lunas = hari ini`), total piutang `Belum Lunas`, jumlah proyek aktif (`Menunggu`/`Berjalan`), stok kritis, jadwal mendatang, dan gaji `Belum Dibayar`.
+  2. Setiap periode laporan (`dari`–`sampai` dengan `sampai >= dari`): Sistem merekapitulasi **Pemasukan Lunas** (`tanggal_lunas`), **Pengadaan Diterima** (`tanggal_terima`), **Pengeluaran Gaji Dibayar** (`tanggal_dibayar`), serta sisa stok material.
+  3. Validasi kalender saat input: Jadwal pengiriman (`tanggal_kirim`, `jam_kirim`) dan `tanggal_mulai` borongan tidak boleh di masa lalu; tanggal historis (`tanggal_lunas`, `tanggal_diproses`, `tanggal_dibayar`, `tanggal_pesan`) dibatasi `<= hari ini`, serta `tanggal_dibayar >= tanggal_diproses`.
+- **State Event (Kejadian Berdasarkan Kondisi Sistem):**
+  1. **Stok Minimum:** Saat `stok_sisa <= batas_minimum`, sistem memunculkan peringatan dini (*Notif Stok Minimum*) pada *sidebar*, *Dashboard*, dan halaman Pengadaan.
+  2. **Bentrok Jadwal Pengiriman:** Pada tanggal kirim yang sama terhadap jadwal aktif (selain `Selesai` dan `Dibatalkan`):
+     - Tepat waktu (`jam_kirim` sama persis) → **Blokir mutlak** (*hard block*) disertai detail jadwal bentrok.
+     - Selisih ≤ 1 jam → **Peringatan konfirmasi** di form dan perekaman ringkasan alasan pada `catatan_bentrok` (maks. 255 karakter).
+  3. **Margin Negatif:** Saat konfirmasi penerimaan pengadaan memperbarui `harga_beli` menjadi lebih tinggi dari `harga_jual`, sistem menampilkan pesan peringatan agar `Superadmin` meninjau harga jual.
+
+---
+
+# BAB III
+# PERANCANGAN DATA
+
+## 3.1 Kebutuhan Fungsionalitas
+
+**Tabel 2. Kebutuhan Fungsional**
+
+| Kode | Nama Kebutuhan Fungsional | Deskripsi Fungsi Sistem | Pengguna Utama |
+| :--- | :--- | :--- | :--- |
+| **FR-01** | **Mengelola Autentikasi & Data Master** *(Proses 1.0)* | Autentikasi `username` dan kata sandi dengan pembatasan hak akses (`Superadmin` penuh; `Admin` melihat daftar Material dan mengelola Pelanggan). Mencakup CRUD data master *Material* (`BRG-XXXX`), *Pelanggan* (`PLG-XXXX`), *Karyawan Tukang* (`TKG-XXX`), *Supplier* (`SUP-XXX`), dan *Pengguna Sistem* (`USR-XXX`), serta proteksi penghapusan bila data berelasi dengan transaksi/pengadaan/penggajian. | `Superadmin` (Penuh) & `Admin` (Pelanggan & lihat Material) |
+| **FR-02** | **Mengelola Penjualan & Pesanan Borongan** *(Proses 2.0)* | Mencatat transaksi pembelian langsung (`TRX-XXXXXX`, opsional *perlu pengiriman* + ongkir) dan pesanan paket borongan (`BRN-XXXXXX`, termasuk `biaya_jasa`, `biaya_pengiriman`, `metode_bayar`, `status_pembayaran`, `tanggal_lunas`), melarang material ganda (`distinct`), memotong stok atomik, mengontrol status maju proyek (`Menunggu → Berjalan → Selesai`), membatasi verifikasi `Selesai`, pengembalian `Lunas → Belum Lunas`, dan pembatalan (`Dibatalkan` + pulihkan stok) khusus `Superadmin`, serta menerbitkan Nota PDF. | `Superadmin` & `Admin` *(Verifikasi `Selesai`, batal `Lunas`, & batalkan order khusus `Superadmin`)* |
+| **FR-03** | **Mengelola Penjadwalan Pengiriman** *(Proses 3.0)* | Mencatat jadwal kirim (`JDW-XXXXXX`) untuk pesanan borongan aktif (`Menunggu`/`Berjalan`) atau POS aktif beropsi antar tanpa mengubah total tagihan, memblokir bentrok waktu persis, memberi peringatan konfirmasi selisih ≤ 1 jam (`catatan_bentrok`), melarang jadwal masa lalu, mengontrol status maju (`Terjadwal → Dikirim → Selesai`), menyediakan pembatalan jadwal khusus `Superadmin` (`Dibatalkan`), serta mengizinkan penjadwalan ulang jika jadwal sebelumnya `Dibatalkan`. | `Superadmin` & `Admin` *(Batalkan jadwal khusus `Superadmin`)* |
+| **FR-04** | **Mengelola Penggajian Tukang** *(Proses 4.0)* | Memproses penggajian (`GAJ-XXXXXX`) khusus pada proyek borongan berstatus `Selesai` dengan menugaskan tukang berstatus `Aktif`, `total_gaji` manual, `catatan` opsional, `tanggal_diproses`, dan `tanggal_dibayar` (`>= tanggal_diproses` dan `<= hari ini`); mencegah duplikasi tukang pada proyek yang sama; menyediakan edit nominal/catatan selama berstatus `Belum Dibayar`; mengunci status `Dibayar` satu arah; serta menerbitkan Slip Gaji PDF. | `Superadmin` |
+| **FR-05** | **Mengelola Pengadaan & Pemantauan Stok** *(Proses 5.0)* | Memantau stok secara *real-time*, menampilkan peringatan dini stok minimum beserta tombol pengadaan otomatis item kritis, mencatat pesanan pengadaan (`PGD-XXXXXX`) ke master `Supplier` (`distinct` material), menambah stok & memperbarui `harga_beli` saat `Diterima` (plus peringatan bila `harga_beli > harga_jual`), menyediakan pembatalan PO `Dipesan` khusus `Superadmin` (`Dibatalkan`), serta ekspor PDF daftar pesanan bahan. | `Superadmin` & `Admin` *(Batalkan PO khusus `Superadmin`)* |
+| **FR-06** | **Mengelola Pelaporan Operasional** *(Proses 6.0)* | Merekapitulasi data berbasis kas dan realisasi berdasarkan rentang `[dari, sampai]` (`sampai >= dari`): Pemasukan Lunas (`tanggal_lunas`), Pengadaan Diterima (`tanggal_terima`), Pengeluaran Gaji Dibayar (`tanggal_dibayar`), Piutang Belum Lunas, Gaji Belum Dibayar, serta 4 tabel rincian (Penjualan/Borongan Lunas, Pengadaan Diterima, Penggajian Dibayar, dan Sisa Stok Material) pada tampilan web dan ekspor PDF. | `Superadmin` |
+
+---
+
+## 3.2 Pemodelan Proses dan Aliran Data
+
+### 3.2.1 Diagram Konteks (DFD Level 0)
+
+```mermaid
+flowchart LR
+    Pengelola["Pengelola Toko (Superadmin dan Admin)"]
+    Pelanggan["Pelanggan"]
+    Tukang["Karyawan Tukang"]
+    Supplier["Supplier"]
+    Sistem(["0. Sistem Informasi Enterprise ERPIDHO (Usaha Ridho Gipsum)"])
+
+    Pengelola -->|"Data_Login, Data_Master, Data_Penjualan, Data_Borongan, Data_Jadwal_Kirim, Data_Gaji, Data_Pengadaan, Aksi_Pembatalan"| Sistem
+    Sistem -->|"Info_Login, Notif_Stok_Minimum, Info_Jadwal_Kirim, Rekap_Gaji_Tukang, Laporan_Operasional"| Pengelola
+
+    Pelanggan -->|"Pesanan_Material, Pesanan_Borongan"| Sistem
+    Sistem -->|"Nota_Penjualan, Nota_Borongan"| Pelanggan
+
+    Tukang -->|"Konfirmasi_Selesai"| Sistem
+    Sistem -->|"Slip_Gaji"| Tukang
+
+    Supplier -->|"Nota_Pengadaan"| Sistem
+    Sistem -->|"Daftar_Pesanan_Bahan"| Supplier
+```
+
+#### Kamus Data Sistem Informasi Enterprise ERPIDHO
+*Notasi: `=` terdiri dari; `+` dan; `[ A | B ]` pilihan salah satu; `{ ... }` perulangan; `( ... )` opsional.*
+
+1. **Aliran Data Autentikasi & Master Data:**
+   - `Data_Login` = `username + password`
+   - `Info_Login` = `[ Notif_Login_Berhasil + id + kode_user + nama_lengkap + role | Notif_Login_Gagal ]`
+   - `role` = `[ Superadmin | Admin ]`
+   - `Data_Master` = `[ dtMaterial | dtPelanggan | dtTukang | dtSupplier | dtPengguna ]`
+   - `dtMaterial` = `kode_barang + nama_barang + kategori + satuan + harga_beli + harga_jual + stok_sisa + batas_minimum`
+   - `dtPelanggan` = `kode_pelanggan + nama_pelanggan + (no_telepon) + (alamat)`
+   - `dtTukang` = `kode_tukang + nama_tukang + no_telepon + status_karyawan`
+   - `dtSupplier` = `kode_supplier + nama_supplier + (no_telepon) + (alamat) + (keterangan)`
+   - `dtPengguna` = `kode_user + nama_lengkap + username + password + role`
+
+2. **Aliran Data Penjualan Material Langsung (POS):**
+   - `Pesanan_Material` = `(pelanggan_id | nama_pelanggan_baru + (no_telepon_baru) + (alamat_baru)) + { material_id + jumlah } + perlu_pengiriman + (biaya_pengiriman) + metode_bayar + status_pembayaran + (tanggal_lunas)`
+   - `Data_Penjualan` = `kode_transaksi + (pelanggan_id) + user_id + tanggal + perlu_pengiriman + biaya_pengiriman + { material_id + jumlah + harga_satuan + subtotal } + total_bayar + metode_bayar + status_pembayaran + (tanggal_lunas)`
+   - `Nota_Penjualan` = `kode_transaksi + tanggal + (nama_pelanggan) + { nama_barang + satuan + jumlah + harga_satuan + subtotal } + (biaya_pengiriman) + total_bayar + metode_bayar + status_pembayaran + (tanggal_lunas)`
+
+3. **Aliran Data Pesanan Borongan:**
+   - `Pesanan_Borongan` = `(pelanggan_id | nama_pelanggan_baru + (no_telepon_baru) + (alamat_baru)) + tanggal_mulai + tanggal_target + lokasi_proyek + biaya_jasa + biaya_pengiriman + metode_bayar + status_pembayaran + (tanggal_lunas) + { material_id + jumlah_material }`
+   - `Data_Borongan` = `kode_borongan + pelanggan_id + user_id + tanggal_mulai + tanggal_target + lokasi_proyek + { material_id + jumlah_material + harga_satuan + subtotal_material } + biaya_jasa + biaya_pengiriman + total_biaya + metode_bayar + status_pembayaran + (tanggal_lunas) + status_proyek`
+   - `Nota_Borongan` = `kode_borongan + tanggal_mulai + tanggal_target + nama_pelanggan + lokasi_proyek + { nama_barang + satuan + jumlah_material + harga_satuan + subtotal_material } + biaya_jasa + (biaya_pengiriman) + total_biaya + metode_bayar + status_pembayaran + (tanggal_lunas) + status_proyek`
+
+4. **Aliran Data Penjadwalan Pengiriman Barang:**
+   - `Data_Jadwal_Kirim` = `kode_jadwal + [ transaksi_penjualan_id | pesanan_borongan_id ] + alamat_pengiriman + tanggal_kirim + jam_kirim + biaya_pengiriman + status_pengiriman + (catatan_bentrok)`
+   - `Info_Jadwal_Kirim` = `kode_jadwal + [ kode_transaksi | kode_borongan ] + alamat_pengiriman + tanggal_kirim + jam_kirim + biaya_pengiriman + status_pengiriman + (catatan_bentrok)`
+
+5. **Aliran Data Penggajian Karyawan Tukang:**
+   - `Konfirmasi_Selesai` = `pesanan_borongan_id + lokasi_proyek`
+   - `Data_Gaji` = `pesanan_borongan_id + tanggal_diproses + { karyawan_tukang_id + total_gaji + status_bayar + (tanggal_dibayar) + (catatan) }`
+   - `Slip_Gaji` = `kode_gaji + kode_tukang + nama_tukang + kode_borongan + lokasi_proyek + tanggal_diproses + (tanggal_dibayar) + total_gaji + status_bayar + (catatan)`
+   - `Rekap_Gaji_Tukang` = `{ kode_gaji + nama_tukang + kode_borongan + tanggal_diproses + (tanggal_dibayar) + total_gaji + status_bayar + (catatan) } + total_belum_dibayar`
+
+6. **Aliran Data Stok Minimum & Pengadaan Bahan:**
+   - `Notif_Stok_Minimum` = `{ kode_barang + nama_barang + kategori + stok_sisa + batas_minimum }`
+   - `Daftar_Pesanan_Bahan` = `kode_pengadaan + tanggal_pesan + nama_supplier + { kode_barang + nama_barang + satuan + jumlah_pesan + harga_beli_satuan + subtotal } + total_pengadaan`
+   - `Nota_Pengadaan` = `kode_pengadaan + tanggal_terima + status_penerimaan`
+   - `Data_Pengadaan` = `kode_pengadaan + user_id + supplier_id + tanggal_pesan + (tanggal_terima) + { material_id + jumlah_pesan + harga_beli_satuan + subtotal } + total_pengadaan + status_penerimaan`
+
+7. **Aliran Data Pembatalan & Pelaporan Operasional:**
+   - `Aksi_Pembatalan` = `[ transaksi_penjualan_id | pesanan_borongan_id | jadwal_pengiriman_id | pengadaan_id ] + peran_superadmin`
+   - `Laporan_Operasional` = `dari + sampai + Laporan_Penjualan_Lunas + Laporan_Pengadaan_Diterima + Laporan_Gaji_Dibayar + Laporan_Stok_Material`
+   - `Laporan_Penjualan_Lunas` = `{ kode_transaksi + nama_pelanggan + tanggal_lunas + total_bayar } + { kode_borongan + nama_pelanggan + tanggal_lunas + total_biaya } + total_pemasukan_lunas + total_piutang_belum_lunas`
+   - `Laporan_Pengadaan_Diterima` = `{ kode_pengadaan + nama_supplier + tanggal_terima + total_pengadaan } + total_pengadaan_diterima + total_pengadaan_dipesan`
+   - `Laporan_Gaji_Dibayar` = `{ kode_gaji + nama_tukang + kode_borongan + tanggal_dibayar + total_gaji } + total_gaji_dibayar + total_gaji_belum_dibayar`
+   - `Laporan_Stok_Material` = `{ kode_barang + nama_barang + kategori + stok_sisa + batas_minimum + status_stok }`
+
+---
+
+### 3.2.2 DFD Level 1
+
+```mermaid
+flowchart LR
+    Pengelola["Pengelola Toko (Superadmin & Admin)"]
+    Pelanggan["Pelanggan"]
+    Tukang["Karyawan Tukang"]
+    Supplier["Supplier"]
+
+    P1(["1.0 Mengelola Autentikasi & Data Master"])
+    P2(["2.0 Mengelola Penjualan & Pesanan Borongan"])
+    P3(["3.0 Mengelola Penjadwalan Pengiriman"])
+    P4(["4.0 Mengelola Penggajian Tukang"])
+    P5(["5.0 Mengelola Pengadaan & Pemantauan Stok"])
+    P6(["6.0 Mengelola Pelaporan Operasional"])
+
+    D1[("D1: Pengguna")]
+    D2[("D2: Material")]
+    D3[("D3: Pelanggan")]
+    D4[("D4: Karyawan_Tukang")]
+    D5[("D5: Transaksi_Penjualan")]
+    D6[("D6: Detail_Penjualan")]
+    D7[("D7: Pesanan_Borongan")]
+    D8[("D8: Detail_Borongan")]
+    D9[("D9: Jadwal_Pengirimen")]
+    D10[("D10: Penggajian_Tukang")]
+    D11[("D11: Pengadaan")]
+    D12[("D12: Detail_Pengadaan")]
+    D13[("D13: Supplier")]
+
+    Pengelola -->|"Data_Login, Data_Master"| P1
+    P1 -->|"Info_Login"| Pengelola
+    P1 <-->|"dtPengguna"| D1
+    P1 <-->|"dtMaterial"| D2
+    P1 <-->|"dtPelanggan"| D3
+    P1 <-->|"dtTukang"| D4
+    P1 <-->|"dtSupplier"| D13
+
+    Pengelola -->|"Data_Penjualan, Data_Borongan, Aksi_Pembatalan"| P2
+    Pelanggan -->|"Pesanan_Material, Pesanan_Borongan"| P2
+    P2 -->|"Nota_Penjualan, Nota_Borongan"| Pelanggan
+    P2 <-->|"Cek/Potong/Pulihkan Stok"| D2
+    P2 <-->|"dtPelanggan"| D3
+    P2 <-->|"Data_Penjualan"| D5
+    P2 -->|"Detail_Penjualan"| D6
+    P2 <-->|"Data_Borongan"| D7
+    P2 -->|"Detail_Borongan"| D8
+    P2 -->|"Batal Jadwal Aktif"| D9
+
+    Pengelola -->|"Data_Jadwal_Kirim, Aksi_Pembatalan"| P3
+    P3 -->|"Info_Jadwal_Kirim"| Pengelola
+    D3 -->|"Alamat Pelanggan"| P3
+    D5 -->|"Ref POS & Ongkir"| P3
+    D7 -->|"Ref Borongan & Ongkir"| P3
+    P3 <-->|"Jadwal_Pengirimen"| D9
+
+    Pengelola -->|"Data_Gaji"| P4
+    P4 -->|"Rekap_Gaji_Tukang"| Pengelola
+    Tukang -->|"Konfirmasi_Selesai"| P4
+    P4 -->|"Slip_Gaji"| Tukang
+    D7 -->|"Proyek Selesai"| P4
+    D4 -->|"Tukang Aktif"| P4
+    P4 <-->|"Penggajian_Tukang"| D10
+
+    Pengelola -->|"Data_Pengadaan, Aksi_Pembatalan"| P5
+    P5 -->|"Notif_Stok_Minimum"| Pengelola
+    Supplier -->|"Nota_Pengadaan"| P5
+    P5 -->|"Daftar_Pesanan_Bahan"| Supplier
+    P5 <-->|"Stok & Harga Beli"| D2
+    D13 -->|"Data Supplier"| P5
+    P5 <-->|"Pengadaan"| D11
+    P5 <-->|"Detail_Pengadaan"| D12
+
+    D2 -->|"Stok Material"| P6
+    D3 -->|"Nama Pelanggan"| P6
+    D4 -->|"Nama Tukang"| P6
+    D5 -->|"Penjualan Lunas & Piutang"| P6
+    D7 -->|"Borongan Lunas & Piutang"| P6
+    D10 -->|"Gaji Dibayar & Tertunggak"| P6
+    D11 -->|"Pengadaan Diterima & Dipesan"| P6
+    D13 -->|"Nama Supplier"| P6
+    P6 -->|"Laporan_Operasional"| Pengelola
+```
+
+---
+
+### 3.2.3 DFD Level 2 untuk Seluruh Proses (1.0 – 6.0)
+
+#### A. DFD Level 2 Proses 1.0 (Mengelola Autentikasi & Data Master)
+
+```mermaid
+flowchart LR
+    Pengelola["Pengelola Toko (Superadmin & Admin)"]
+    P11(["1.1 Autentikasi Login & Validasi Peran"])
+    P12(["1.2 Pengelolaan Data Pelanggan"])
+    P13(["1.3 Pemantauan & Pengelolaan Material"])
+    P14(["1.4 Pengelolaan Master Tukang, Supplier & Pengguna"])
+
+    D1[("D1: Pengguna")]
+    D2[("D2: Material")]
+    D3[("D3: Pelanggan")]
+    D4[("D4: Karyawan_Tukang")]
+    D5[("D5: Transaksi_Penjualan")]
+    D7[("D7: Pesanan_Borongan")]
+    D10[("D10: Penggajian_Tukang")]
+    D11[("D11: Pengadaan")]
+    D13[("D13: Supplier")]
+
+    Pengelola -->|"Data_Login"| P11
+    P11 <-->|"Verifikasi Akun & Sesi"| D1
+    P11 -->|"Info_Login (Superadmin/Admin)"| Pengelola
+
+    Pengelola -->|"dtPelanggan"| P12
+    P12 <-->|"Simpan/Ubah/Hapus Pelanggan"| D3
+    D5 -->|"Cek Relasi Hapus"| P12
+    D7 -->|"Cek Relasi Hapus"| P12
+
+    Pengelola -->|"Lihat (Admin) / CRUD Material (Superadmin)"| P13
+    P13 <-->|"Data Material & Batas Min"| D2
+
+    Pengelola -->|"CRUD Tukang/Supplier/Pengguna (Superadmin)"| P14
+    P14 <-->|"dtTukang"| D4
+    P14 <-->|"dtSupplier"| D13
+    P14 <-->|"dtPengguna"| D1
+    D10 -->|"Cek Relasi Tukang"| P14
+    D11 -->|"Cek Relasi Supplier"| P14
+```
+
+#### B. DFD Level 2 Proses 2.0 (Mengelola Penjualan & Pesanan Borongan)
+
+```mermaid
+flowchart LR
+    Pengelola["Pengelola Toko (Superadmin & Admin)"]
+    Pelanggan["Pelanggan"]
+
+    P21(["2.1 Validasi Pelanggan, Material Unik & Cek Stok"])
+    P22(["2.2 Pencatatan Transaksi Penjualan (POS)"])
+    P23(["2.3 Pencatatan Pesanan Paket Borongan"])
+    P24(["2.4 Pemotongan & Pemulihan Stok Atomik"])
+    P25(["2.5 Pembatalan Pesanan & Koreksi Lunas (Superadmin)"])
+    P26(["2.6 Penerbitan Nota PDF"])
+
+    D2[("D2: Material")]
+    D3[("D3: Pelanggan")]
+    D5[("D5: Transaksi_Penjualan")]
+    D6[("D6: Detail_Penjualan")]
+    D7[("D7: Pesanan_Borongan")]
+    D8[("D8: Detail_Borongan")]
+    D9[("D9: Jadwal_Pengirimen")]
+
+    Pengelola -->|"Data_Penjualan, Data_Borongan"| P21
+    Pelanggan -->|"Pesanan_Material, Pesanan_Borongan"| P21
+    P21 <-->|"Resolusi/Tambah Pelanggan"| D3
+    D2 -->|"Info Stok & Harga Jual"| P21
+
+    P21 -->|"dtPesanan_Material_Valid"| P22
+    P21 -->|"dtPesanan_Borongan_Valid"| P23
+
+    P22 -->|"Simpan Header POS"| D5
+    P22 -->|"Simpan Item POS"| D6
+    P22 -->|"dtItem_Terjual"| P24
+    P22 -->|"dtNota_Jual_Siap"| P26
+
+    P23 -->|"Simpan Header Borongan"| D7
+    P23 -->|"Simpan Item Borongan"| D8
+    P23 -->|"dtItem_Borongan"| P24
+    P23 -->|"dtNota_Borongan_Siap"| P26
+
+    P24 <-->|"Kurangi / Pulihkan stok_sisa"| D2
+
+    Pengelola -->|"Aksi_Pembatalan / Koreksi Lunas (Superadmin)"| P25
+    P25 <-->|"Update Status Dibatalkan / Belum Lunas"| D5
+    P25 <-->|"Update Status Proyek & Bayar"| D7
+    P25 -->|"Pulihkan Stok"| P24
+    P25 -->|"Batalkan Jadwal Aktif"| D9
+
+    P26 -->|"Nota_Penjualan, Nota_Borongan (PDF)"| Pelanggan
+```
+
+#### C. DFD Level 2 Proses 3.0 (Mengelola Penjadwalan Pengiriman)
+
+```mermaid
+flowchart LR
+    Pengelola["Pengelola Toko (Superadmin & Admin)"]
+
+    P31(["3.1 Validasi Referensi Pesanan Aktif"])
+    P32(["3.2 Pemeriksaan Bentrok Jadwal 2 Tingkat"])
+    P33(["3.3 Simpan Jadwal & Catatan Bentrok"])
+    P34(["3.4 Kontrol Status Kirim & Pembatalan Jadwal"])
+
+    D3[("D3: Pelanggan")]
+    D5[("D5: Transaksi_Penjualan")]
+    D7[("D7: Pesanan_Borongan")]
+    D9[("D9: Jadwal_Pengirimen")]
+
+    Pengelola -->|"Input Referensi, Alamat, Tanggal & Jam Kirim"| P31
+    D5 -->|"Cek perlu_pengiriman & Status != Dibatalkan"| P31
+    D7 -->|"Cek Status Menunggu/Berjalan"| P31
+    D3 -->|"Alamat Default Pelanggan"| P31
+    D9 -->|"Cek Belum Ada Jadwal Aktif"| P31
+
+    P31 -->|"Referensi Valid + Biaya Kirim Read-Only"| P32
+    D9 -->|"Jadwal Aktif Tanggal Sama"| P32
+    P32 -->|"Blokir Jam Sama / Peringatan <= 1 Jam"| Pengelola
+    P32 -->|"Jadwal Lolos / Terkonfirmasi + Ringkasan Bentrok"| P33
+
+    P33 -->|"Simpan JDW-XXXXXX & catatan_bentrok"| D9
+    D9 -->|"Info_Jadwal_Kirim"| Pengelola
+
+    Pengelola -->|"Update Terjadwal->Dikirim->Selesai / Batalkan (Superadmin)"| P34
+    P34 <-->|"Update & Kunci Status"| D9
+```
+
+#### D. DFD Level 2 Proses 4.0 (Mengelola Penggajian Tukang)
+
+```mermaid
+flowchart LR
+    Superadmin["Superadmin"]
+    Tukang["Karyawan Tukang"]
+
+    P41(["4.1 Validasi Proyek Selesai, Tukang Aktif & Anti-Duplikasi"])
+    P42(["4.2 Pencatatan Penugasan & Nominal Gaji Manual"])
+    P43(["4.3 Edit Nominal/Catatan & Konfirmasi Pembayaran Gaji"])
+    P44(["4.4 Penerbitan Slip Gaji PDF & Rekap Tertunggak"])
+
+    D4[("D4: Karyawan_Tukang")]
+    D7[("D7: Pesanan_Borongan")]
+    D10[("D10: Penggajian_Tukang")]
+
+    Superadmin -->|"Data_Gaji (Proyek, Tanggal, Daftar Tukang)"| P41
+    Tukang -->|"Konfirmasi_Selesai"| P41
+    D7 -->|"Validasi status_proyek = Selesai"| P41
+    D4 -->|"Validasi status_karyawan = Aktif"| P41
+    D10 -->|"Cek Anti-Duplikasi Tukang per Proyek"| P41
+
+    P41 -->|"Data Penugasan Valid"| P42
+    P42 -->|"Simpan GAJ-XXXXXX (total_gaji & catatan)"| D10
+
+    Superadmin -->|"Edit Nominal (Belum Dibayar) / Tandai Dibayar"| P43
+    P43 <-->|"Validasi tanggal_dibayar >= tanggal_diproses & Kunci Dibayar"| D10
+
+    D10 -->|"Data Slip Gaji"| P44
+    D4 -->|"Identitas Tukang"| P44
+    D7 -->|"Detail Proyek"| P44
+    P44 -->|"Slip_Gaji (PDF)"| Tukang
+    P44 -->|"Rekap_Gaji_Tukang"| Superadmin
+```
+
+#### E. DFD Level 2 Proses 5.0 (Mengelola Pengadaan & Pemantauan Stok)
+
+```mermaid
+flowchart LR
+    Pengelola["Pengelola Toko (Superadmin & Admin)"]
+    Supplier["Supplier"]
+
+    P51(["5.1 Pemantauan Stok Minimum & Pre-Fill Kritis"])
+    P52(["5.2 Pembuatan Pesanan Pengadaan ke Supplier"])
+    P53(["5.3 Konfirmasi Penerimaan Barang & Update Stok/Harga"])
+    P54(["5.4 Pembatalan PO (Superadmin) & Cetak Daftar Pesanan PDF"])
+
+    D2[("D2: Material")]
+    D11[("D11: Pengadaan")]
+    D12[("D12: Detail_Pengadaan")]
+    D13[("D13: Supplier")]
+
+    D2 -->|"Cek stok_sisa <= batas_minimum"| P51
+    P51 -->|"Notif_Stok_Minimum & Daftar Item Kritis"| Pengelola
+
+    Pengelola -->|"Data_Pengadaan (Supplier, Tgl Pesan, Item Distinct)"| P52
+    D13 -->|"Validasi Supplier Terdaftar"| P52
+    P52 -->|"Simpan PO Dipesan (PGD-XXXXXX)"| D11
+    P52 -->|"Simpan Rincian Item"| D12
+
+    Supplier -->|"Nota_Pengadaan (Barang Datang)"| P53
+    Pengelola -->|"Konfirmasi Terima Barang"| P53
+    P53 <-->|"Lock & Update Status Diterima + tgl_terima"| D11
+    D12 -->|"Daftar Item Diterima"| P53
+    P53 <-->|"Tambah stok_sisa, Update harga_beli & Cek Margin"| D2
+
+    Pengelola -->|"Aksi_Pembatalan PO Dipesan / Unduh PDF"| P54
+    P54 <-->|"Update Status Dibatalkan / Baca PO"| D11
+    D12 -->|"Item PO"| P54
+    D13 -->|"Info Supplier"| P54
+    P54 -->|"Daftar_Pesanan_Bahan (PDF)"| Supplier
+```
+
+#### F. DFD Level 2 Proses 6.0 (Mengelola Pelaporan Operasional)
+
+```mermaid
+flowchart LR
+    Superadmin["Superadmin"]
+
+    P61(["6.1 Validasi Periode & Rekap Pemasukan Lunas / Piutang"])
+    P62(["6.2 Rekap Pengadaan Diterima & Gaji Dibayar"])
+    P63(["6.3 Rekap Kondisi Sisa Stok Material"])
+    P64(["6.4 Penyusunan Laporan Web & Ekspor Laporan PDF"])
+
+    D2[("D2: Material")]
+    D3[("D3: Pelanggan")]
+    D4[("D4: Karyawan_Tukang")]
+    D5[("D5: Transaksi_Penjualan")]
+    D7[("D7: Pesanan_Borongan")]
+    D10[("D10: Penggajian_Tukang")]
+    D11[("D11: Pengadaan")]
+    D13[("D13: Supplier")]
+
+    Superadmin -->|"Filter Periode (dari, sampai)"| P61
+    D5 -->|"POS Lunas (tgl_lunas) & Belum Lunas"| P61
+    D7 -->|"Borongan Lunas (tgl_lunas) & Belum Lunas"| P61
+    D3 -->|"Nama Pelanggan"| P61
+
+    D11 -->|"Pengadaan Diterima (tgl_terima) & Dipesan (!= Dibatalkan)"| P62
+    D13 -->|"Nama Supplier"| P62
+    D10 -->|"Gaji Dibayar (tgl_dibayar) & Belum Dibayar"| P62
+    D4 -->|"Nama Tukang"| P62
+    D7 -->|"Kode Borongan"| P62
+
+    D2 -->|"Daftar Material, Sisa Stok & Status Kritis/Aman"| P63
+
+    P61 -->|"Rekap Omzet & Piutang"| P64
+    P62 -->|"Rekap Pengadaan & Pengeluaran Gaji"| P64
+    P63 -->|"Rekap Sisa Stok"| P64
+    P64 -->|"Laporan_Operasional (Web 4 Tabel & PDF)"| Superadmin
+```
+
+---
+
+### 3.2.4 Proses Spesifikasi
+
+**Tabel 3. Proses Spesifikasi**
+
+| No. | Nama Proses | Input | Output | Spesifikasi / Logika Proses |
+| :---: | :--- | :--- | :--- | :--- |
+| **1.0** | Mengelola Autentikasi & Data Master | `Data_Login`, `Data_Master` | `Info_Login`, Update `D1`, `D2`, `D3`, `D4`, `D13` | 1. **Autentikasi:** Mencocokkan `username` dan hash Bcrypt kata sandi pada `D1 Pengguna` (dilindungi *rate limiter* 10/menit + regenerasi sesi). Mengembalikan sesi dengan peran (`Superadmin`/`Admin`).<br>2. **Data Master:** `Superadmin` mengelola seluruh master (`Material`, `Pelanggan`, `Karyawan_Tukang`, `Supplier`, `Pengguna`). `Admin` hanya melihat `Material` dan mengelola `Pelanggan`. Penghapusan ditolak bila data terikat pada transaksi/pengadaan/gaji. |
+| **2.0** | Mengelola Penjualan & Pesanan Borongan *(2.1–2.6)* | `Pesanan_Material`, `Pesanan_Borongan`, `Aksi_Pembatalan` | `Nota_Penjualan`, `Nota_Borongan` (PDF), Update `D2`, `D3`, `D5`–`D9` | 1. **Validasi:** Memilih pelanggan terdaftar, membuat pelanggan baru di `D3`, atau *Pelanggan Umum* (khusus POS); melarang material ganda (`distinct`); mengunci baris `D2 Material` (`lockForUpdate()`) dan memvalidasi `stok_sisa >= jumlah`.<br>2. **Transaksi:** Membuat `TRX-XXXXXX` / `BRN-XXXXXX`, menghitung ulang harga & total di *server*, memotong stok atomik, dan menetapkan fallback `tanggal_lunas = hari ini` jika `Lunas`.<br>3. **Kendali Status & Pembatalan:** Status proyek maju searah (`Menunggu → Berjalan → Selesai`). Hanya `Superadmin` yang dapat memverifikasi `Selesai`, mengembalikan `Lunas → Belum Lunas`, dan membatalkan transaksi/borongan (`Dibatalkan` + memulihkan stok + membatalkan jadwal kirim aktif). |
+| **3.0** | Mengelola Penjadwalan Pengiriman *(3.1–3.4)* | `Data_Jadwal_Kirim`, `Aksi_Pembatalan` | `Info_Jadwal_Kirim`, Simpan/Update `D9` | 1. **Referensi:** Menerima POS aktif beropsi antar atau Borongan berstatus `Menunggu`/`Berjalan` yang belum memiliki jadwal aktif; menyalin `biaya_pengiriman` secara *read-only*.<br>2. **Validasi Waktu & Bentrok:** Melarang tanggal/jam masa lalu; memblokir mutlak bentrok tepat waktu terhadap jadwal aktif (`!= Selesai, Dibatalkan`); memberi peringatan konfirmasi bila selisih ≤ 1 jam dan menyimpan ringkasan bersih ke `catatan_bentrok` (maks. 255 karakter).<br>3. **Status:** Transisi maju `Terjadwal → Dikirim → Selesai`, atau `Dibatalkan` khusus `Superadmin`. |
+| **4.0** | Mengelola Penggajian Tukang *(4.1–4.4)* | `Konfirmasi_Selesai`, `Data_Gaji` | `Slip_Gaji` (PDF), `Rekap_Gaji_Tukang`, Simpan/Update `D10` | 1. **Kelayakan:** Hanya proyek borongan berstatus **`Selesai`** (`D7`) dan tukang berstatus **`Aktif`** (`D4`) yang dapat diproses; mencegah duplikasi tukang pada proyek yang sama (`distinct` + cek `D10`).<br>2. **Validasi Tanggal & Nominal:** `tanggal_diproses <= hari ini`, `tanggal_dibayar >= tanggal_diproses` dan `<= hari ini`. Selama status `Belum Dibayar`, `Superadmin` dapat mengedit `total_gaji` dan `catatan`.<br>3. **Penguncian:** Transisi `Belum Dibayar → Dibayar` mengunci record secara permanen dan menyediakan Slip Gaji PDF. |
+| **5.0** | Mengelola Pengadaan & Pemantauan Stok *(5.1–5.4)* | `Data_Pengadaan`, `Nota_Pengadaan`, `Aksi_Pembatalan` | `Notif_Stok_Minimum`, `Daftar_Pesanan_Bahan` (PDF), Update `D2`, `D11`, `D12` | 1. **Stok Kritis:** Menyorot material `stok_sisa <= batas_minimum` beserta tombol `+ Buat Pengadaan Stok Kritis` (mengisi array baris otomatis).<br>2. **PO & Penerimaan:** Validasi `tanggal_pesan <= hari ini` dan item `distinct`; saat `Diterima` (`lockForUpdate()`), mengisi `tanggal_terima`, menambah `stok_sisa`, memperbarui `harga_beli` di `D2`, dan memberi peringatan bila `harga_beli > harga_jual`.<br>3. **Pembatalan:** `Superadmin` dapat membatalkan PO berstatus `Dipesan` menjadi `Dibatalkan`. |
+| **6.0** | Mengelola Pelaporan Operasional *(6.1–6.4)* | Filter `[dari, sampai]`, Data `D2`–`D5`, `D7`, `D10`, `D11`, `D13` | `Laporan_Operasional` (Web & PDF) | Memvalidasi `sampai >= dari` lalu merekapitulasi secara *cash-basis*: Pemasukan `Lunas` (`tanggal_lunas`), Pengadaan `Diterima` (`tanggal_terima`) serta Total Dipesan (`!= Dibatalkan`), Gaji `Dibayar` (`tanggal_dibayar`), Piutang `Belum Lunas`, Gaji `Belum Dibayar`, serta 4 tabel rincian pada tampilan web dan PDF. |
+
+---
+
+## 3.3 Deskripsi Data & ER-Diagram
+
+### 3.3.1 ER-Diagram Aplikasi ERPIDHO
+
+```mermaid
+erDiagram
+    USERS {
+        bigint id PK
+        string kode_user UK
+        string nama_lengkap
+        string username UK
+        string password
+        string role
+        string remember_token
+        datetime created_at
+        datetime updated_at
+    }
+
+    SUPPLIERS {
+        bigint id PK
+        string kode_supplier UK
+        string nama_supplier
+        string no_telepon
+        string alamat
+        string keterangan
+        datetime created_at
+        datetime updated_at
+    }
+
+    PELANGGANS {
+        bigint id PK
+        string kode_pelanggan UK
+        string nama_pelanggan
+        string no_telepon
+        string alamat
+        datetime created_at
+        datetime updated_at
+    }
+
+    MATERIALS {
+        bigint id PK
+        string kode_barang UK
+        string nama_barang
+        string kategori
+        string satuan
+        bigint harga_beli
+        bigint harga_jual
+        int stok_sisa
+        int batas_minimum
+        datetime created_at
+        datetime updated_at
+    }
+
+    KARYAWAN_TUKANGS {
+        bigint id PK
+        string kode_tukang UK
+        string nama_tukang
+        string no_telepon
+        string status_karyawan
+        datetime created_at
+        datetime updated_at
+    }
+
+    TRANSAKSI_PENJUALANS {
+        bigint id PK
+        string kode_transaksi UK
+        bigint pelanggan_id FK
+        bigint user_id FK
+        datetime tanggal
+        boolean perlu_pengiriman
+        bigint biaya_pengiriman
+        bigint total_bayar
+        string metode_bayar
+        string status_pembayaran
+        date tanggal_lunas
+        datetime created_at
+        datetime updated_at
+    }
+
+    DETAIL_PENJUALANS {
+        bigint id PK
+        bigint transaksi_penjualan_id FK
+        bigint material_id FK
+        int jumlah
+        bigint harga_satuan
+        bigint subtotal
+        datetime created_at
+        datetime updated_at
+    }
+
+    PESANAN_BORONGANS {
+        bigint id PK
+        string kode_borongan UK
+        bigint pelanggan_id FK
+        bigint user_id FK
+        date tanggal_mulai
+        date tanggal_target
+        string lokasi_proyek
+        bigint biaya_jasa
+        bigint biaya_pengiriman
+        bigint total_biaya
+        string metode_bayar
+        string status_pembayaran
+        date tanggal_lunas
+        string status_proyek
+        datetime created_at
+        datetime updated_at
+    }
+
+    DETAIL_BORONGANS {
+        bigint id PK
+        bigint pesanan_borongan_id FK
+        bigint material_id FK
+        int jumlah_material
+        bigint harga_satuan
+        bigint subtotal_material
+        datetime created_at
+        datetime updated_at
+    }
+
+    JADWAL_PENGIRIMEN {
+        bigint id PK
+        string kode_jadwal UK
+        bigint transaksi_penjualan_id FK
+        bigint pesanan_borongan_id FK
+        string alamat_pengiriman
+        date tanggal_kirim
+        string jam_kirim
+        bigint biaya_pengiriman
+        string status_pengiriman
+        string catatan_bentrok
+        datetime created_at
+        datetime updated_at
+    }
+
+    PENGGAJIAN_TUKANGS {
+        bigint id PK
+        string kode_gaji UK
+        bigint karyawan_tukang_id FK
+        bigint pesanan_borongan_id FK
+        date tanggal_diproses
+        date tanggal_dibayar
+        bigint total_gaji
+        string status_bayar
+        text catatan
+        datetime created_at
+        datetime updated_at
+    }
+
+    PENGADAANS {
+        bigint id PK
+        string kode_pengadaan UK
+        bigint user_id FK
+        bigint supplier_id FK
+        date tanggal_pesan
+        date tanggal_terima
+        bigint total_pengadaan
+        string status_penerimaan
+        datetime created_at
+        datetime updated_at
+    }
+
+    DETAIL_PENGADAANS {
+        bigint id PK
+        bigint pengadaan_id FK
+        bigint material_id FK
+        int jumlah_pesan
+        bigint harga_beli_satuan
+        bigint subtotal
+        datetime created_at
+        datetime updated_at
+    }
+
+    USERS ||--o{ TRANSAKSI_PENJUALANS : "mencatat_penjualan"
+    USERS ||--o{ PESANAN_BORONGANS : "mencatat_borongan"
+    USERS ||--o{ PENGADAANS : "mencatat_pengadaan"
+
+    PELANGGANS |o--o{ TRANSAKSI_PENJUALANS : "melakukan"
+    PELANGGANS ||--o{ PESANAN_BORONGANS : "memesan"
+
+    SUPPLIERS ||--o{ PENGADAANS : "memasok"
+
+    TRANSAKSI_PENJUALANS ||--|{ DETAIL_PENJUALANS : "memuat"
+    MATERIALS ||--o{ DETAIL_PENJUALANS : "tercatat_di"
+
+    PESANAN_BORONGANS ||--|{ DETAIL_BORONGANS : "menggunakan"
+    MATERIALS ||--o{ DETAIL_BORONGANS : "dialokasikan_ke"
+
+    PENGADAANS ||--|{ DETAIL_PENGADAANS : "merinci"
+    MATERIALS ||--o{ DETAIL_PENGADAANS : "dipesan_pada"
+
+    TRANSAKSI_PENJUALANS ||--o| JADWAL_PENGIRIMEN : "dijadwalkan_kirim"
+    PESANAN_BORONGANS ||--o| JADWAL_PENGIRIMEN : "diantar_via"
+
+    PESANAN_BORONGANS ||--o{ PENGGAJIAN_TUKANGS : "menghasilkan"
+    KARYAWAN_TUKANGS ||--o{ PENGGAJIAN_TUKANGS : "menerima"
+```
+
+> **Catatan Konvensi Skema:**
+> 1. Seluruh tabel menggunakan *Surrogate Primary Key* `id` (`bigint`) dan kode unik bisnis `kode_*` (`UK`) sesuai standar Laravel.
+> 2. Nama tabel fisik `jadwal_pengirimen` mengikuti konvensi jamak otomatis Laravel dari model `JadwalPengiriman` (kata berakhiran `-man`).
+> 3. Pada `JADWAL_PENGIRIMEN`, secara logika relasi aktif bersifat **1-ke-0..1** (`hasOne`) dan *exclusive-OR* (hanya `transaksi_penjualan_id` atau `pesanan_borongan_id` yang terisi per baris). Apabila suatu jadwal dibatalkan (`Dibatalkan`), histori jadwal tetap tersimpan sementara pesanan induk dapat dijadwalkan ulang.
+
+### 3.3.2 Deskripsi Tabel Entitas (Tabel 4 – Tabel 16)
+
+#### Tabel 4. Entitas `users` (Pengguna)
+| Atribut | Representasi | Unit/Format | Presisi | Range | Default | Null |
+| :--- | :--- | :--- | :---: | :--- | :--- | :---: |
+| `id` | Integer | Auto Increment (PK) | BigInt | `>= 1` | Auto | Tidak |
+| `kode_user` | String | `USR-XXX` (UK) | 10 | Unik (`USR-001` dst.) | - | Tidak |
+| `nama_lengkap` | String | Huruf | 50 | `A..Z, a..z, spasi` | - | Tidak |
+| `username` | String | Alfanumerik (UK) | 30 | `a..z, 0..9, _` (unik) | - | Tidak |
+| `password` | Password | Hash String | 255 | Bcrypt Hash | - | Tidak |
+| `role` | String | Teks | 15 | `Superadmin, Admin` | `Admin` | Tidak |
+| `remember_token` | String | Token | 100 | Token sesi acak | `NULL` | Ya |
+| `created_at`, `updated_at` | DateTime | `YYYY-MM-DD HH:MM:SS` | - | Timestamp sistem | Auto | Ya |
+
+#### Tabel 5. Entitas `materials` (Material)
+| Atribut | Representasi | Unit/Format | Presisi | Range | Default | Null |
+| :--- | :--- | :--- | :---: | :--- | :--- | :---: |
+| `id` | Integer | Auto Increment (PK) | BigInt | `>= 1` | Auto | Tidak |
+| `kode_barang` | String | `BRG-XXXX` (UK) | 10 | Unik (`BRG-0001` dst.) | - | Tidak |
+| `nama_barang` | String | Alfanumerik | 100 | Semua karakter | - | Tidak |
+| `kategori` | String | Teks | 30 | `Gipsum, PVC, Rangka, Aksesoris` | - | Tidak |
+| `satuan` | String | Teks | 15 | `Lembar, Batang, Sak, Kotak` | - | Tidak |
+| `harga_beli` | Number | Rupiah (IDR) | BigInt | `>= 0` | `0` | Tidak |
+| `harga_jual` | Number | Rupiah (IDR) | BigInt | `>= 0` | `0` | Tidak |
+| `stok_sisa` | Number | Integer | Int | `>= 0` | `0` | Tidak |
+| `batas_minimum` | Number | Integer | Int | `>= 1` | `5` | Tidak |
+| `created_at`, `updated_at` | DateTime | `YYYY-MM-DD HH:MM:SS` | - | Timestamp sistem | Auto | Ya |
+
+#### Tabel 6. Entitas `pelanggans` (Pelanggan)
+| Atribut | Representasi | Unit/Format | Presisi | Range | Default | Null |
+| :--- | :--- | :--- | :---: | :--- | :--- | :---: |
+| `id` | Integer | Auto Increment (PK) | BigInt | `>= 1` | Auto | Tidak |
+| `kode_pelanggan` | String | `PLG-XXXX` (UK) | 10 | Unik (`PLG-0001` dst.) | - | Tidak |
+| `nama_pelanggan` | String | Huruf | 60 | `A..Z, a..z, spasi` | - | Tidak |
+| `no_telepon` | String | Angka | 15 | `0..9, +` | `NULL` | Ya |
+| `alamat` | String | Alfanumerik | 150 | Semua karakter | `NULL` | Ya |
+| `created_at`, `updated_at` | DateTime | `YYYY-MM-DD HH:MM:SS` | - | Timestamp sistem | Auto | Ya |
+
+#### Tabel 7. Entitas `karyawan_tukangs` (Karyawan Tukang)
+| Atribut | Representasi | Unit/Format | Presisi | Range | Default | Null |
+| :--- | :--- | :--- | :---: | :--- | :--- | :---: |
+| `id` | Integer | Auto Increment (PK) | BigInt | `>= 1` | Auto | Tidak |
+| `kode_tukang` | String | `TKG-XXX` (UK) | 10 | Unik (`TKG-001` dst.) | - | Tidak |
+| `nama_tukang` | String | Huruf | 60 | `A..Z, a..z, spasi` | - | Tidak |
+| `no_telepon` | String | Angka | 15 | `0..9, +` | - | Tidak |
+| `status_karyawan` | String | Teks | 20 | `Aktif, Nonaktif` | `Aktif` | Tidak |
+| `created_at`, `updated_at` | DateTime | `YYYY-MM-DD HH:MM:SS` | - | Timestamp sistem | Auto | Ya |
+
+#### Tabel 8. Entitas `suppliers` (Supplier)
+| Atribut | Representasi | Unit/Format | Presisi | Range | Default | Null |
+| :--- | :--- | :--- | :---: | :--- | :--- | :---: |
+| `id` | Integer | Auto Increment (PK) | BigInt | `>= 1` | Auto | Tidak |
+| `kode_supplier` | String | `SUP-XXX` (UK) | 10 | Unik (`SUP-001` dst.) | - | Tidak |
+| `nama_supplier` | String | Alfanumerik | 80 | Semua karakter | - | Tidak |
+| `no_telepon` | String | Angka | 15 | `0..9, +` | `NULL` | Ya |
+| `alamat` | String | Alfanumerik | 150 | Semua karakter | `NULL` | Ya |
+| `keterangan` | String | Alfanumerik | 150 | Semua karakter | `NULL` | Ya |
+| `created_at`, `updated_at` | DateTime | `YYYY-MM-DD HH:MM:SS` | - | Timestamp sistem | Auto | Ya |
+
+#### Tabel 9. Entitas `transaksi_penjualans` (Transaksi Penjualan)
+| Atribut | Representasi | Unit/Format | Presisi | Range | Default | Null |
+| :--- | :--- | :--- | :---: | :--- | :--- | :---: |
+| `id` | Integer | Auto Increment (PK) | BigInt | `>= 1` | Auto | Tidak |
+| `kode_transaksi` | String | `TRX-XXXXXX` (UK) | 15 | Unik (`TRX-000001` dst.) | - | Tidak |
+| `pelanggan_id` | Integer | Referensi `pelanggans.id` (FK) | BigInt | `>= 1` (`nullOnDelete`) | `NULL` | Ya |
+| `user_id` | Integer | Referensi `users.id` (FK) | BigInt | `>= 1` | - | Tidak |
+| `tanggal` | DateTime | `YYYY-MM-DD HH:MM` | - | Terindeks | Auto | Tidak |
+| `perlu_pengiriman` | Boolean | `true / false` | 1 | `0, 1` | `false` | Tidak |
+| `biaya_pengiriman` | Number | Rupiah (IDR) | BigInt | `>= 0` | `0` | Tidak |
+| `total_bayar` | Number | Rupiah (IDR) | BigInt | `>= 0` | `0` | Tidak |
+| `metode_bayar` | String | Teks | 15 | `Tunai, Transfer, QRIS` | `Tunai` | Tidak |
+| `status_pembayaran` | String | Teks | 15 | `Lunas, Belum Lunas, Dibatalkan` | `Lunas` | Tidak |
+| `tanggal_lunas` | Date | `YYYY-MM-DD` | - | `<= Hari ini` (terindeks) | `NULL` | Ya |
+| `created_at`, `updated_at` | DateTime | `YYYY-MM-DD HH:MM:SS` | - | Timestamp sistem | Auto | Ya |
+
+#### Tabel 10. Entitas `pesanan_borongans` (Pesanan Borongan)
+| Atribut | Representasi | Unit/Format | Presisi | Range | Default | Null |
+| :--- | :--- | :--- | :---: | :--- | :--- | :---: |
+| `id` | Integer | Auto Increment (PK) | BigInt | `>= 1` | Auto | Tidak |
+| `kode_borongan` | String | `BRN-XXXXXX` (UK) | 15 | Unik (`BRN-000001` dst.) | - | Tidak |
+| `pelanggan_id` | Integer | Referensi `pelanggans.id` (FK) | BigInt | `>= 1` | - | Tidak |
+| `user_id` | Integer | Referensi `users.id` (FK) | BigInt | `>= 1` | - | Tidak |
+| `tanggal_mulai` | Date | `YYYY-MM-DD` | - | `>= Hari ini` (terindeks) | - | Tidak |
+| `tanggal_target` | Date | `YYYY-MM-DD` | - | `>= tanggal_mulai` | - | Tidak |
+| `lokasi_proyek` | String | Alfanumerik | 150 | Semua karakter | - | Tidak |
+| `biaya_jasa` | Number | Rupiah (IDR) | BigInt | `>= 0` | `0` | Tidak |
+| `biaya_pengiriman` | Number | Rupiah (IDR) | BigInt | `>= 0` | `0` | Tidak |
+| `total_biaya` | Number | Rupiah (IDR) | BigInt | `>= 0` | `0` | Tidak |
+| `metode_bayar` | String | Teks | 15 | `Tunai, Transfer, QRIS` | `Tunai` | Tidak |
+| `status_pembayaran` | String | Teks | 15 | `Lunas, Belum Lunas, Dibatalkan` | `Belum Lunas` | Tidak |
+| `tanggal_lunas` | Date | `YYYY-MM-DD` | - | `<= Hari ini` (terindeks) | `NULL` | Ya |
+| `status_proyek` | String | Teks | 20 | `Menunggu, Berjalan, Selesai, Dibatalkan` | `Menunggu` | Tidak |
+| `created_at`, `updated_at` | DateTime | `YYYY-MM-DD HH:MM:SS` | - | Timestamp sistem | Auto | Ya |
+
+#### Tabel 11. Entitas `jadwal_pengirimen` (Jadwal Pengiriman)
+| Atribut | Representasi | Unit/Format | Presisi | Range | Default | Null |
+| :--- | :--- | :--- | :---: | :--- | :--- | :---: |
+| `id` | Integer | Auto Increment (PK) | BigInt | `>= 1` | Auto | Tidak |
+| `kode_jadwal` | String | `JDW-XXXXXX` (UK) | 15 | Unik (`JDW-000001` dst.) | - | Tidak |
+| `transaksi_penjualan_id` | Integer | Referensi `transaksi_penjualans.id` (FK) | BigInt | `>= 1` (`cascadeOnDelete`) | `NULL` | Ya |
+| `pesanan_borongan_id` | Integer | Referensi `pesanan_borongans.id` (FK) | BigInt | `>= 1` (`cascadeOnDelete`) | `NULL` | Ya |
+| `alamat_pengiriman` | String | Alfanumerik | 150 | Semua karakter | - | Tidak |
+| `tanggal_kirim` | Date | `YYYY-MM-DD` | - | `>= Hari ini` (indeks komposit) | - | Tidak |
+| `jam_kirim` | String | `HH:MM` | 5 | `00:00..23:59` (indeks komposit) | - | Tidak |
+| `biaya_pengiriman` | Number | Rupiah (IDR) | BigInt | `>= 0` | `0` | Tidak |
+| `status_pengiriman` | String | Teks | 20 | `Terjadwal, Dikirim, Selesai, Dibatalkan` | `Terjadwal` | Tidak |
+| `catatan_bentrok` | String | Alfanumerik | 255 | Ringkasan selisih ≤ 1 jam | `NULL` | Ya |
+| `created_at`, `updated_at` | DateTime | `YYYY-MM-DD HH:MM:SS` | - | Timestamp sistem | Auto | Ya |
+
+#### Tabel 12. Entitas `penggajian_tukangs` (Penggajian Tukang)
+| Atribut | Representasi | Unit/Format | Presisi | Range | Default | Null |
+| :--- | :--- | :--- | :---: | :--- | :--- | :---: |
+| `id` | Integer | Auto Increment (PK) | BigInt | `>= 1` | Auto | Tidak |
+| `kode_gaji` | String | `GAJ-XXXXXX` (UK) | 15 | Unik (`GAJ-000001` dst.) | - | Tidak |
+| `karyawan_tukang_id` | Integer | Referensi `karyawan_tukangs.id` (FK) | BigInt | `>= 1` (tukang `Aktif`) | - | Tidak |
+| `pesanan_borongan_id` | Integer | Referensi `pesanan_borongans.id` (FK) | BigInt | `>= 1` (proyek `Selesai`) | - | Tidak |
+| `tanggal_diproses` | Date | `YYYY-MM-DD` | - | `<= Hari ini` (terindeks) | - | Tidak |
+| `tanggal_dibayar` | Date | `YYYY-MM-DD` | - | `>= tanggal_diproses` & `<= Hari ini` (terindeks) | `NULL` | Ya |
+| `total_gaji` | Number | Rupiah (IDR) | BigInt | `>= 0` | `0` | Tidak |
+| `status_bayar` | String | Teks | 15 | `Belum Dibayar, Dibayar` | `Belum Dibayar` | Tidak |
+| `catatan` | Text | Alfanumerik | - | Catatan upah/lembur/kasbon | `NULL` | Ya |
+| `created_at`, `updated_at` | DateTime | `YYYY-MM-DD HH:MM:SS` | - | Timestamp sistem | Auto | Ya |
+
+#### Tabel 13. Entitas `pengadaans` (Pengadaan)
+| Atribut | Representasi | Unit/Format | Presisi | Range | Default | Null |
+| :--- | :--- | :--- | :---: | :--- | :--- | :---: |
+| `id` | Integer | Auto Increment (PK) | BigInt | `>= 1` | Auto | Tidak |
+| `kode_pengadaan` | String | `PGD-XXXXXX` (UK) | 15 | Unik (`PGD-000001` dst.) | - | Tidak |
+| `user_id` | Integer | Referensi `users.id` (FK) | BigInt | `>= 1` | - | Tidak |
+| `supplier_id` | Integer | Referensi `suppliers.id` (FK) | BigInt | `>= 1` | - | Tidak |
+| `tanggal_pesan` | Date | `YYYY-MM-DD` | - | `<= Hari ini` (terindeks) | - | Tidak |
+| `tanggal_terima` | Date | `YYYY-MM-DD` | - | `<= Hari ini` | `NULL` | Ya |
+| `total_pengadaan` | Number | Rupiah (IDR) | BigInt | `>= 0` | `0` | Tidak |
+| `status_penerimaan` | String | Teks | 15 | `Dipesan, Diterima, Dibatalkan` | `Dipesan` | Tidak |
+| `created_at`, `updated_at` | DateTime | `YYYY-MM-DD HH:MM:SS` | - | Timestamp sistem | Auto | Ya |
+
+#### Tabel 14. R1: Relasi `detail_penjualans` (Detail Penjualan)
+| Atribut | Representasi | Unit/Format | Presisi | Range | Default | Null |
+| :--- | :--- | :--- | :---: | :--- | :--- | :---: |
+| `id` | Integer | Auto Increment (PK) | BigInt | `>= 1` | Auto | Tidak |
+| `transaksi_penjualan_id` | Integer | Referensi `transaksi_penjualans.id` (FK) | BigInt | `>= 1` (`cascadeOnDelete`) | - | Tidak |
+| `material_id` | Integer | Referensi `materials.id` (FK) | BigInt | `>= 1` (`distinct` per transaksi) | - | Tidak |
+| `jumlah` | Number | Integer | Int | `>= 1` | - | Tidak |
+| `harga_satuan` | Number | Rupiah (IDR) | BigInt | `>= 0` | - | Tidak |
+| `subtotal` | Number | Rupiah (IDR) | BigInt | `>= 0` | - | Tidak |
+| `created_at`, `updated_at` | DateTime | `YYYY-MM-DD HH:MM:SS` | - | Timestamp sistem | Auto | Ya |
+
+#### Tabel 15. R2: Relasi `detail_borongans` (Detail Borongan)
+| Atribut | Representasi | Unit/Format | Presisi | Range | Default | Null |
+| :--- | :--- | :--- | :---: | :--- | :--- | :---: |
+| `id` | Integer | Auto Increment (PK) | BigInt | `>= 1` | Auto | Tidak |
+| `pesanan_borongan_id` | Integer | Referensi `pesanan_borongans.id` (FK) | BigInt | `>= 1` (`cascadeOnDelete`) | - | Tidak |
+| `material_id` | Integer | Referensi `materials.id` (FK) | BigInt | `>= 1` (`distinct` per pesanan) | - | Tidak |
+| `jumlah_material` | Number | Integer | Int | `>= 1` | - | Tidak |
+| `harga_satuan` | Number | Rupiah (IDR) | BigInt | `>= 0` (*snapshot* harga jual) | - | Tidak |
+| `subtotal_material` | Number | Rupiah (IDR) | BigInt | `>= 0` | - | Tidak |
+| `created_at`, `updated_at` | DateTime | `YYYY-MM-DD HH:MM:SS` | - | Timestamp sistem | Auto | Ya |
+
+#### Tabel 16. R3: Relasi `detail_pengadaans` (Detail Pengadaan)
+| Atribut | Representasi | Unit/Format | Presisi | Range | Default | Null |
+| :--- | :--- | :--- | :---: | :--- | :--- | :---: |
+| `id` | Integer | Auto Increment (PK) | BigInt | `>= 1` | Auto | Tidak |
+| `pengadaan_id` | Integer | Referensi `pengadaans.id` (FK) | BigInt | `>= 1` (`cascadeOnDelete`) | - | Tidak |
+| `material_id` | Integer | Referensi `materials.id` (FK) | BigInt | `>= 1` (`distinct` per PO) | - | Tidak |
+| `jumlah_pesan` | Number | Integer | Int | `>= 1` | - | Tidak |
+| `harga_beli_satuan` | Number | Rupiah (IDR) | BigInt | `>= 0` | - | Tidak |
+| `subtotal` | Number | Rupiah (IDR) | BigInt | `>= 0` | - | Tidak |
+| `created_at`, `updated_at` | DateTime | `YYYY-MM-DD HH:MM:SS` | - | Timestamp sistem | Auto | Ya |
+
+---
+
+## 3.4 Deskripsi Kebutuhan Non-Fungsional
+
+**Tabel 17. Deskripsi Kebutuhan Non-Fungsional**
+
+| Kriteria Kebutuhan | Tuntutan Kebutuhan |
+| :--- | :--- |
+| **Performansi** | • Sistem dapat beroperasi 24 jam penuh melalui jaringan internet.<br>• Pemuatan halaman dan pemrosesan transaksi kasir serta pemantauan stok berjalan ringan dan cepat. |
+| **Batas Memori** | • Aplikasi web dirancang ringan (*lightweight*) sehingga berjalan lancar pada perangkat *smartphone* maupun komputer dengan RAM minimal 2 GB. |
+| **Modus Operasi** | • **Level `Superadmin`:** Hak akses penuh atas data master sensitif (`Material`, `Tukang`, `Supplier`, `Pengguna`), transaksi POS, pesanan borongan, jadwal pengiriman, verifikasi proyek `Selesai`, penggajian & edit nominal gaji tukang, koreksi status `Lunas → Belum Lunas`, pembatalan (`Dibatalkan`), pengadaan bahan, serta Laporan Operasional.<br>• **Level `Admin`:** Hak akses operasional harian untuk mencatat transaksi POS, pesanan borongan, data pelanggan, melihat daftar material, pengadaan & penerimaan barang, serta jadwal pengiriman (tanpa akses ubah master sensitif, verifikasi proyek `Selesai`, pembatalan transaksi/PO/jadwal, koreksi `Lunas`, penggajian, atau laporan keuangan).<br>• Login dibatasi *rate limiting* maksimal 10 percobaan per menit dan seluruh aksi krusial dilindungi modal konfirmasi interaktif. |
+| **Adaptasi Situs** | • Antarmuka *web responsive* kompatibel pada peramban modern desktop maupun mobile (Chrome, Firefox, Edge, Safari) tanpa instalasi aplikasi *native*. |
+| **Ergonomi** | • Tampilan sederhana, bersih, dan intuitif agar mudah dioperasikan pengelola toko. |
+| **Portabilitas (Lokasi)** | • Dapat diakses fleksibel dari lokasi mana saja via internet (kasir toko maupun *smartphone* di lapangan). |
+| **Safety** | • Pembatasan hak akses berbasis peran, proteksi CSRF, kunci status satu arah (`Selesai`, `Diterima`, `Dibayar`, `Dibatalkan`), pemulihan stok atomik saat pembatalan, serta pencadangan (*backup*) basis data berkala. |
+| **Reliabilitas / Kehandalan** | • Konsistensi pemotongan dan pemulihan stok otomatis (`lockForUpdate()`), perhitungan ulang total di *server*, dan validasi tanggal ketat agar bebas selisih rekapitulasi. |
+
+## 3.5 Atribut Kualitas Perangkat Lunak
+1. **Keandalan:** Pemotongan dan pemulihan stok atomik pada `StokService`, validasi input ketat, kunci status satu arah, dan konfirmasi modal global.
+2. **Ketersediaan:** Layanan tersedia 24 jam pada infrastruktur Cloud VPS dan *database server*.
+3. **Keamanan:** Enkripsi Bcrypt pada kata sandi, pemisahan peran `Superadmin`/`Admin`, SSL (HTTPS), *rate limiting* login 10/menit, CSRF, dan proteksi XSS/SQL Injection.
+4. **Kemerawatan (*Maintainability*):** Arsitektur modular Laravel MVC + `StokService` yang terverifikasi oleh **34 *automated tests* PHPUnit (218 *assertions*)**.
+5. **Kepemindahan (*Portability*):** Skema migrasi portabel yang berjalan lokal di **SQLite** dan siap dipindahkan ke **Supabase PostgreSQL** melalui konfigurasi `.env`.
+
+## 3.6 Batasan Perancangan
+Sistem ERPIDHO diimplementasikan menggunakan **PHP 8.5**, *framework* **Laravel 13**, **HTML5**, **Tailwind CSS v4**, **Alpine.js**, dan **Vite** untuk antarmuka responsif, **`barryvdh/laravel-dompdf`** untuk pembuatan 5 dokumen cetak PDF (*Nota Penjualan*, *Nota Borongan*, *Slip Gaji*, *Daftar Pesanan Bahan*, dan *Laporan Operasional*), serta basis data relasional portabel (**SQLite / Supabase PostgreSQL**) pada infrastruktur **Cloud VPS Ubuntu Server**.
+
+---
+
+# BAB IV
+# PERANCANGAN ANTARMUKA
+
+## 4.1 Ruang Lingkup dan Kebutuhan Antarmuka
+Antarmuka **ERPIDHO** dirancang sebagai *Responsive Web Application* yang mencakup 6 kelompok modul antarmuka:
+1. **Autentikasi & Data Master (`FR-01`):** Login berbasis `username` (kotak akun demo otomatis disembunyikan pada mode *production* via `@if (app()->isLocal())`) serta pengelolaan `Material`, `Pelanggan`, `Karyawan Tukang`, `Supplier`, dan `Pengguna Sistem`.
+2. **Penjualan Langsung (POS) & Pesanan Paket Borongan (`FR-02`):** Form dinamis multi-item (`distinct`), halaman detail, kontrol status proyek/pembayaran, tombol pembatalan khusus `Superadmin`, dan unduh Nota PDF.
+3. **Penjadwalan Pengiriman (`FR-03`):** Daftar jadwal, form penjadwalan dengan deteksi bentrok waktu, kontrol status bertahap, dan tombol pembatalan khusus `Superadmin`.
+4. **Penggajian Tukang (`FR-04`):** Halaman khusus `Superadmin` untuk input gaji tukang aktif pada proyek berstatus `Selesai`, edit nominal/catatan selama `Belum Dibayar`, konfirmasi pembayaran (`Dibayar`), dan cetak Slip Gaji PDF.
+5. **Pengadaan & Pemantauan Stok (`FR-05`):** Panel peringatan stok kritis, tombol *pre-fill* otomatis stok kritis, konfirmasi barang diterima (+ stok & update harga beli), pembatalan PO `Dipesan` khusus `Superadmin`, serta PDF Daftar Pesanan Bahan.
+6. **Dashboard & Pelaporan Operasional (`FR-06`):** Ringkasan KPI harian pada Dashboard, filter periode laporan (`sampai >= dari`), 4 tabel rekap lengkap, dan ekspor Laporan Operasional PDF.
+
+## 4.2 Sistem Desain dan Standar Visual
+1. **Tipografi & Hierarki:** Font web **Instrument Sans** (400–700) + `font-mono` untuk seluruh kode referensi sistem (`USR-`, `BRG-`, `PLG-`, `TKG-`, `SUP-`, `TRX-`, `BRN-`, `JDW-`, `GAJ-`, `PGD-`), serta font PDF **DejaVu Sans**.
+2. **Palet Warna & Makna Semantik (*Badge*):**
+   - **Navigasi & Latar:** *Sidebar* `Slate-900` (`#0F172A`), latar konten `Slate-50` (`#F8FAFC`), kartu `White` (`#FFFFFF`), aksen utama `Amber-500` (`#F59E0B`).
+   - **Hijau (*Emerald*):** Status tuntas/aman (`Lunas`, `Selesai`, `Diterima`, `Dibayar`, `Stok Aman`, `Aktif`).
+   - **Kuning (*Amber*):** Status menunggu/tertunda (`Menunggu`, `Belum Lunas`, `Terjadwal`, `Dipesan`, `Belum Dibayar`).
+   - **Biru (*Sky*):** Status berjalan (`Berjalan`, `Dikirim`).
+   - **Merah (*Rose*):** Peringatan kritis atau status dibatalkan/destruktif (`Stok Kritis`, `Dibatalkan`, tombol `Hapus` / `Batalkan`).
+3. **Responsivitas:** *Sidebar* permanen di desktop (`lg`) dan *slide-over drawer* di mobile dengan tombol cepat `+ Kasir (POS)` dan `+ Borongan`.
+
+## 4.3 User Flow Proses Bisnis Utama
+1. **Autentikasi (`FR-01`):** Login `/login` → Validasi peran (`Superadmin` / `Admin`) → Masuk `/dashboard` dengan *sidebar* sesuai hak akses (`Khusus Superadmin` hanya tampil bagi `Superadmin`).
+2. **Penjualan Langsung / POS (`FR-02`):** Pilih atau tambah pelanggan inline (atau *Pelanggan Umum*) → Pilih baris material unik (`distinct`) → Centang opsi *Perlu Pengiriman* & ongkir jika diantar → Pilih metode, status bayar (`Lunas`/`Belum Lunas`), dan `tanggal_lunas` → Simpan (potong stok atomik) → Di halaman detail, `Superadmin` dapat membatalkan transaksi (`Batalkan Transaksi`) untuk mengembalikan stok atau membalik status `Lunas`.
+3. **Pesanan Borongan (`FR-02`):** Pilih/buat pelanggan (wajib) → Isi tanggal mulai/target, lokasi, `biaya_jasa`, `biaya_pengiriman`, pembayaran, dan material unik (`distinct`) → Simpan (`Menunggu`) → `Admin`/`Superadmin` memajukan ke `Berjalan` → `Superadmin` memverifikasi `Selesai` (atau membatalkan pesanan saat `Menunggu`/`Berjalan`).
+4. **Penjadwalan Pengiriman (`FR-03`):** Pilih pesanan POS/Borongan aktif (`Menunggu`/`Berjalan` dan belum terjadwal aktif) → Alamat dan `biaya_pengiriman` terisi otomatis → Sistem cek bentrok 2 tingkat → Jalankan bertahap `Mulai Kirim → Tandai Selesai`, atau `Batalkan` khusus `Superadmin`.
+5. **Pengadaan & Stok (`FR-05`):** Gunakan `+ Buat Pengadaan Stok Kritis` (menghasilkan form baris yang bisa dihapus per baris sesuai supplier) atau buat baru → Simpan (`Dipesan`) → Konfirmasi terima barang (`+ Stok`, update `harga_beli`, peringatan bila margin negatif) atau `Batalkan Pengadaan` khusus `Superadmin`.
+6. **Penggajian Tukang (`FR-04`, Khusus `Superadmin`):** Pilih proyek berstatus **`Selesai`** dan `tanggal_diproses` → Pilih tukang `Aktif`, `total_gaji`, status bayar, `tanggal_dibayar` (`>= tanggal_diproses`), dan catatan → Simpan → Untuk status `Belum Dibayar`, `Superadmin` dapat klik **`Ubah Nominal`** untuk koreksi gaji/catatan atau **`Tandai Dibayar`** untuk mengunci permanen dan mengunduh Slip Gaji PDF.
+7. **Pelaporan Operasional (`FR-06`, Khusus `Superadmin`):** Pilih periode `Dari`–`Sampai` → Lihat 4 kartu KPI + 4 tabel rincian (Penjualan & Borongan Lunas, Pengadaan Diterima, Penggajian Dibayar, dan Sisa Stok Material) → Unduh Laporan PDF.
+
+## 4.4 Aksesibilitas (WCAG 2.1 Level AA)
+Kontras tinggi teks `Slate-900`/`White`, struktur semantik HTML5 (`<aside>`, `<nav>`, `<header>`, `<main>`, `<section>`, `<thead>`/`<tbody>`), dialog konfirmasi global dengan `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, penutupan via tombol `Escape`, serta `aria-label` pada tombol menu mobile dan `<label>` eksplisit pada setiap input.
+
+## 4.5 Komponen UI yang Digunakan dalam Pengembangan ERP
+1. **Navbar & Responsive Sidebar** (`layouts/app.blade.php`) dengan *badge* stok kritis dan indikator peran (`Superadmin` / `Admin`).
+2. **Summary Stat Cards** 4 kolom pada Dashboard & Laporan.
+3. **Data Tables & Filter Bar** responsif dengan pencarian, filter status, dan paginasi Laravel.
+4. **Dynamic Multi-Item Form (Alpine.js)** pada POS, Borongan, Pengadaan, dan Penggajian (termasuk form inline edit nominal gaji).
+5. **Status Badges (`components/badge.blade.php`) & Alert Banners**.
+6. **Global Confirmation Modal** (`app.blade.php` & `resources/js/app.js`).
+7. **PDF Document Templates** (`resources/views/pdf/*.blade.php`).
+
+## 4.6 Desain Antarmuka Modul CRM (Pelanggan & Layanan Pesanan)
+- **Antarmuka:** Halaman `/pelanggans` (`PLG-XXXX`, pencarian cepat, CRUD) terintegrasi dengan form POS dan Borongan.
+- **Inovasi:** *Inline Quick-Create Pelanggan* langsung di layar kasir/borongan tanpa berpindah halaman.
+- **KPI:** Riwayat transaksi per pelanggan dan KPI *Piutang Belum Lunas* di Dashboard & Laporan.
+
+## 4.7 Desain Antarmuka Modul SCM (Persediaan, Pengadaan & Pengiriman)
+- **Antarmuka:** `/materials`, `/pengadaan`, `/suppliers`, dan `/pengiriman`.
+- **Inovasi:** *One-Click Pre-fill Pengadaan Stok Kritis*, *Two-Tier Delivery Conflict Guard*, pemisahan `biaya_pengiriman` saat order dari jadwal logistik, serta peringatan margin negatif saat barang diterima.
+- **KPI:** Jumlah item stok kritis *real-time*, Laporan Sisa Stok Material, nilai Pengadaan Diterima vs. Total Dipesan, dan agenda pengiriman terdekat.
+
+## 4.8 Desain Antarmuka Modul HRM (Karyawan Tukang & Penggajian)
+- **Antarmuka:** `/tukangs` (`TKG-XXX`, status `Aktif`/`Nonaktif`) dan `/penggajian` (khusus `Superadmin`).
+- **Inovasi:** *Direct Payroll Assignment* pada proyek `Selesai`, input `total_gaji` manual + `catatan`, fitur koreksi **`Ubah Nominal`** selama `Belum Dibayar`, validasi kronologis `tanggal_dibayar >= tanggal_diproses`, serta kunci status `Dibayar` satu arah + Slip Gaji PDF.
+- **KPI:** Total gaji belum dibayar di Dashboard & Penggajian, serta pengeluaran gaji dibayar di Laporan Operasional.
+
+## 4.9 Desain Antarmuka Modul Sales / POS (Penjualan Langsung & Pesanan Borongan)
+- **Antarmuka:** `/penjualan` (`TRX-`) dan `/borongan` (`BRN-`) dengan daftar terpisah, form real-time Alpine.js, halaman detail, kontrol status modal, dan Nota PDF.
+- **Inovasi:** Pemisahan transaksi POS vs. Borongan, sakelar pengiriman terintegrasi di kasir, serta fitur pembatalan non-destruktif (`Dibatalkan`) khusus `Superadmin` yang mengembalikan stok otomatis.
+- **KPI:** Pemasukan Lunas Hari Ini di Dashboard dan Rekap Penjualan & Borongan Lunas + Piutang di Laporan Operasional.
+
+---
+
+# BAB V
+# PERANCANGAN JAMINAN KEAMANAN DAN KENDALI INTERNAL ERP
+
+## 5.1 Penerapan Segregation of Duties (SoD) Berdasarkan User Role
+ERPIDHO menerapkan pemisahan tugas berbasis peran melalui *middleware* `EnsureUserHasRole` (`role:Superadmin`) pada [routes/web.php](../routes/web.php) dan pemeriksaan otorisasi di *controller* untuk dua peran: **`Superadmin`** dan **`Admin`**.
+
+**Tabel 18. Segregation of Duties (SoD)**
+
+| Fitur / Aktivitas Sistem | Peran `Admin` | Peran `Superadmin` | Tujuan Kendali SoD |
+| :--- | :---: | :---: | :--- |
+| Dashboard Operasional & Daftar Material | Diizinkan | Diizinkan | Memantau stok dan jadwal harian toko |
+| Tambah / Ubah / Hapus Data Material | Ditolak (`403`) | Diizinkan | Mencegah manipulasi harga jual/beli & batas stok |
+| Manajemen Data Pelanggan (`PLG-`) | Diizinkan | Diizinkan | Mendukung kelancaran transaksi kasir & borongan |
+| Manajemen Tukang (`TKG-`), Supplier (`SUP-`), & Pengguna (`USR-`) | Ditolak (`403`) | Diizinkan | Melindungi data tenaga kerja, mitra, & akun akses |
+| Buat Transaksi POS, Pesanan Borongan, & Jadwal Kirim | Diizinkan | Diizinkan | Operasional kasir & pengiriman tetap berjalan di toko |
+| Tandai Pelunasan (`Belum Lunas → Lunas`) | Diizinkan | Diizinkan | Mengonfirmasi penerimaan pembayaran di toko |
+| Batalkan Pelunasan (`Lunas → Belum Lunas`) | Ditolak (`403`) | Diizinkan | Mencegah penghapusan status lunas tanpa otorisasi |
+| Ubah Status Borongan `Menunggu → Berjalan` | Diizinkan | Diizinkan | Mencatat dimulainya pekerjaan lapangan |
+| Verifikasi Proyek `Selesai` | Ditolak (`403`) | Diizinkan | Memastikan proyek benar-benar tuntas sebelum digaji |
+| Batalkan POS, Borongan, Jadwal Kirim, & Pengadaan (`Dibatalkan`) | Ditolak (`403`) | Diizinkan | Mengendalikan pemulihan stok & pembatalan entri krusial |
+| Penggajian Tukang & Edit Nominal Gaji (`FR-04`) | Ditolak (`403`) | Diizinkan | Mengamankan verifikasi upah & pengeluaran kas |
+| Buat Pengadaan & Konfirmasi Barang Diterima (`FR-05`) | Diizinkan | Diizinkan | Mendukung penerimaan stok fisik tepat waktu |
+| Akses Laporan Operasional & Ekspor PDF (`FR-06`) | Ditolak (`403`) | Diizinkan | Menjaga kerahasiaan omzet, pengeluaran, dan keuangan |
+
+## 5.2 Mekanisme Mitigasi Kesalahan Input dan Validasi Data
+1. **Integritas Stok & Anti-*Race Condition*:** Pemotongan dan pemulihan stok terpusat pada `StokService` (`deductMaterials()` & `restoreMaterials()`) di dalam `DB::transaction()` menggunakan `lockForUpdate()`. Penerimaan pengadaan juga mengunci baris dengan `lockForUpdate()` untuk mencegah penambahan stok ganda.
+2. **Pencegahan Duplikasi:** Validasi `unique` pada `username`; validasi **`distinct`** pada `material_id` di POS, Borongan, dan Pengadaan; serta validasi `distinct` + cek database `penggajian_tukangs` agar satu tukang tidak menerima dua slip pada proyek yang sama.
+3. **Validasi Kelayakan & Rentang Waktu:**
+   - Hanya proyek `Selesai` dan tukang `Aktif` yang diterima pada penggajian; hanya proyek `Menunggu`/`Berjalan` dan POS aktif yang dapat dijadwalkan pengirimannya.
+   - `tanggal_kirim >= today` (dan `jam_kirim >= jam saat ini` jika hari ini), `tanggal_mulai >= today`, `tanggal_target >= tanggal_mulai`, tanggal historis `<= today`, `tanggal_dibayar >= tanggal_diproses`, serta filter laporan `sampai >= dari`.
+4. **Proteksi Penghapusan Master & Pemulihan Form:** Penghapusan master yang sudah berelasi ditolak, pengguna tidak dapat menghapus akunnya sendiri, dan form dinamis mempertahankan `old()` saat terjadi error validasi.
+
+## 5.3 Aturan Override dan Prosedur Persetujuan (Approval Workflow)
+1. **Kunci Status Satu Arah (*Immutable States*):**
+   - Penggajian `Dibayar` terkunci permanen (tidak dapat kembali ke `Belum Dibayar` maupun diubah nominalnya).
+   - Pengadaan `Diterima` dan `Dibatalkan` terkunci permanen.
+   - Proyek Borongan `Selesai` dan `Dibatalkan` terkunci permanen.
+   - Jadwal Pengiriman `Selesai` dan `Dibatalkan` terkunci permanen; POS `Dibatalkan` terkunci permanen.
+2. **Prosedur *Override* Khusus `Superadmin`:** Hanya `Superadmin` yang dapat mengembalikan pelunasan `Lunas → Belum Lunas`, mengedit nominal/catatan gaji `Belum Dibayar`, dan mengeksekusi pembatalan status menjadi `Dibatalkan`.
+3. **Prosedur *Override* Jadwal Berdekatan:** Bentrok jam persis diblokir mutlak; selisih ≤ 1 jam diizinkan bila pengguna mencentang konfirmasi persetujuan dan terekam pada `catatan_bentrok`.
+4. **Konfirmasi Modal Eksplisit:** Seluruh aksi perubahan status, pelunasan, pembatalan, penerimaan barang, pembayaran gaji, dan penghapusan master wajib dikonfirmasi melalui modal dialog global sebelum request dikirim ke server.
+
+## 5.4 Perancangan Pengamanan Akses, Sesi, dan Error Handling
+- **Autentikasi & Sesi:** Bcrypt *password hashing*, `RateLimiter::for('login')` 10 percobaan/menit per `username|IP`, regenerasi ID sesi saat login (`$request->session()->regenerate()`), serta penyembunyian kredensial demo di luar environment lokal (`@if (app()->isLocal())`).
+- **Proteksi Serangan Web:** Token `@csrf` pada seluruh form pengubah state, HTML *escaping* otomatis Blade `{{ ... }}` untuk mencegah XSS, kueri parameter-bound Eloquent ORM + `$fillable` untuk mencegah SQL Injection & *mass-assignment*, serta SSL (HTTPS) di Cloud VPS.
+- **Error Handling:** Galat bisnis dilempar sebagai `ValidationException` berbahasa Indonesia tanpa membocorkan detail skema database; pelanggaran hak akses mengembalikan `HTTP 403 Forbidden`, dan ID tidak valid mengembalikan `HTTP 404 Not Found`.
+
+## 5.5 – 5.8 Kendali Internal per Modul ERP
+- **Modul CRM (`Pelanggan`):** Kode berurutan `PLG-XXXX`, pemisahan pelanggan opsional pada POS vs. wajib pada Borongan, serta pemblokiran hapus pelanggan yang memiliki riwayat transaksi/borongan.
+- **Modul SCM (`Material`, `Pengadaan`, `Pengiriman`):** Pemotongan/pemulihan stok atomik (`lockForUpdate()`), PO wajib merujuk `Supplier` terdaftar dengan item `distinct`, peringatan margin negatif saat `harga_beli > harga_jual`, 1 jadwal aktif per pesanan dengan validasi bentrok 2 tingkat, serta pembatalan PO/jadwal khusus `Superadmin`.
+- **Modul HRM (`Tukang` & `Penggajian`):** Otorisasi eksklusif `Superadmin`, wajib proyek `Selesai` dan tukang `Aktif`, anti-duplikasi slip per proyek, edit nominal hanya saat `Belum Dibayar`, validasi `tanggal_dibayar >= tanggal_diproses`, serta imutabilitas slip `Dibayar` sebagai dasar pengeluaran kas laporan.
+- **Modul Sales / POS (`Penjualan` & `Borongan`):** Kalkulasi ulang harga dan total di *server* dari tabel `materials`, pemisahan entitas POS (`TRX-`) vs. Borongan (`BRN-`), pelaporan berbasis `tanggal_lunas`, koreksi `Lunas` & pembatalan pesanan + pemulihan stok khusus `Superadmin`, serta penguncian status `Selesai`.
+
