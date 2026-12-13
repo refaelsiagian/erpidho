@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\MetodeBayar;
 use App\Enums\StatusPembayaran;
+use App\Enums\StatusPengiriman;
 use App\Enums\StatusProyek;
 use App\Models\DetailBorongan;
 use App\Models\Material;
@@ -61,7 +62,7 @@ class PesananBoronganController extends Controller
             'materials' => Material::query()->where('stok_sisa', '>', 0)->orderBy('nama_barang')->get(),
             'pelanggans' => Pelanggan::query()->orderBy('nama_pelanggan')->get(),
             'metodeBayars' => MetodeBayar::cases(),
-            'statusPembayarans' => StatusPembayaran::cases(),
+            'statusPembayarans' => StatusPembayaran::creationCases(),
         ]);
     }
 
@@ -78,10 +79,10 @@ class PesananBoronganController extends Controller
             'biaya_jasa' => ['required', 'integer', 'min:0'],
             'biaya_pengiriman' => ['required', 'integer', 'min:0'],
             'metode_bayar' => ['required', Rule::enum(MetodeBayar::class)],
-            'status_pembayaran' => ['required', Rule::enum(StatusPembayaran::class)],
+            'status_pembayaran' => ['required', Rule::in(array_map(fn (StatusPembayaran $s): string => $s->value, StatusPembayaran::creationCases()))],
             'tanggal_lunas' => ['nullable', 'date', 'before_or_equal:today'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.material_id' => ['required', 'integer', 'exists:materials,id'],
+            'items.*.material_id' => ['required', 'integer', 'distinct', 'exists:materials,id'],
             'items.*.jumlah_material' => ['required', 'integer', 'min:1'],
         ], [
             'nama_pelanggan_baru.required_without' => 'Pilih pelanggan atau masukkan nama pelanggan baru untuk pesanan borongan.',
@@ -89,6 +90,7 @@ class PesananBoronganController extends Controller
             'tanggal_target.after_or_equal' => 'Tanggal target harus sama atau setelah tanggal mulai.',
             'tanggal_lunas.before_or_equal' => 'Tanggal lunas tidak boleh melebihi hari ini.',
             'items.required' => 'Pilih minimal satu material untuk pesanan borongan.',
+            'items.*.material_id.distinct' => 'Material tidak boleh dipilih ganda dalam satu pesanan borongan.',
         ]);
 
         $borongan = DB::transaction(function () use ($validated, $request): PesananBorongan {
@@ -128,7 +130,7 @@ class PesananBoronganController extends Controller
                 'total_biaya' => $subtotalMaterial + $biayaJasa + $biayaPengiriman,
                 'metode_bayar' => $validated['metode_bayar'],
                 'status_pembayaran' => $validated['status_pembayaran'],
-                'tanggal_lunas' => $isLunas ? ($validated['tanggal_lunas'] ?? $validated['tanggal_mulai']) : null,
+                'tanggal_lunas' => $isLunas ? ($validated['tanggal_lunas'] ?? now()->toDateString()) : null,
                 'status_proyek' => StatusProyek::Menunggu,
             ]);
 
@@ -162,26 +164,26 @@ class PesananBoronganController extends Controller
 
     public function updateStatus(Request $request, PesananBorongan $borongan): RedirectResponse
     {
-        if ($borongan->status_proyek === StatusProyek::Selesai) {
+        if (in_array($borongan->status_proyek, [StatusProyek::Selesai, StatusProyek::Dibatalkan], true)) {
             return back()->withErrors([
-                'status_proyek' => "Proyek {$borongan->kode_borongan} sudah berstatus Selesai dan terkunci.",
+                'status_proyek' => "Proyek {$borongan->kode_borongan} sudah berstatus {$borongan->status_proyek->value} dan terkunci.",
             ]);
         }
 
         $validated = $request->validate([
-            'status_proyek' => ['required', Rule::enum(StatusProyek::class)],
+            'status_proyek' => ['required', Rule::in([StatusProyek::Berjalan->value, StatusProyek::Selesai->value])],
         ]);
 
         $newStatus = StatusProyek::from($validated['status_proyek']);
 
-        if ($newStatus === StatusProyek::Selesai && ! $request->user()->isPemilik()) {
-            abort(403, 'Hanya Pemilik yang berwenang memverifikasi proyek selesai.');
+        if ($newStatus === StatusProyek::Selesai && ! $request->user()->isSuperadmin()) {
+            abort(403, 'Hanya Superadmin yang berwenang memverifikasi proyek selesai.');
         }
 
         $allowedNext = match ($borongan->status_proyek) {
             StatusProyek::Menunggu => [StatusProyek::Berjalan, StatusProyek::Selesai],
             StatusProyek::Berjalan => [StatusProyek::Selesai],
-            StatusProyek::Selesai => [],
+            StatusProyek::Selesai, StatusProyek::Dibatalkan => [],
         };
 
         if (! in_array($newStatus, $allowedNext, true)) {
@@ -197,8 +199,17 @@ class PesananBoronganController extends Controller
 
     public function updatePaymentStatus(Request $request, PesananBorongan $borongan): RedirectResponse
     {
+        if (
+            $borongan->status_proyek === StatusProyek::Dibatalkan
+            || $borongan->status_pembayaran === StatusPembayaran::Dibatalkan
+        ) {
+            return back()->withErrors([
+                'status_pembayaran' => "Pesanan {$borongan->kode_borongan} sudah dibatalkan dan terkunci.",
+            ]);
+        }
+
         $validated = $request->validate([
-            'status_pembayaran' => ['required', Rule::enum(StatusPembayaran::class)],
+            'status_pembayaran' => ['required', Rule::in(array_map(fn (StatusPembayaran $s): string => $s->value, StatusPembayaran::creationCases()))],
             'tanggal_lunas' => ['nullable', 'date', 'before_or_equal:today'],
         ], [
             'tanggal_lunas.before_or_equal' => 'Tanggal lunas tidak boleh melebihi hari ini.',
@@ -209,9 +220,9 @@ class PesananBoronganController extends Controller
         if (
             $borongan->status_pembayaran === StatusPembayaran::Lunas
             && $newStatus === StatusPembayaran::BelumLunas
-            && ! $request->user()->isPemilik()
+            && ! $request->user()->isSuperadmin()
         ) {
-            abort(403, 'Hanya Pemilik yang berwenang mengembalikan status Lunas menjadi Belum Lunas.');
+            abort(403, 'Hanya Superadmin yang berwenang mengembalikan status Lunas menjadi Belum Lunas.');
         }
 
         $borongan->update([
@@ -222,6 +233,44 @@ class PesananBoronganController extends Controller
         ]);
 
         return back()->with('success', "Status pembayaran {$borongan->kode_borongan} diperbarui.");
+    }
+
+    public function cancel(PesananBorongan $borongan): RedirectResponse
+    {
+        if (in_array($borongan->status_proyek, [StatusProyek::Selesai, StatusProyek::Dibatalkan], true)) {
+            return back()->withErrors([
+                'status_proyek' => "Proyek {$borongan->kode_borongan} berstatus {$borongan->status_proyek->value} dan tidak dapat dibatalkan.",
+            ]);
+        }
+
+        DB::transaction(function () use ($borongan): void {
+            $locked = PesananBorongan::with(['details', 'jadwalPengirimen'])
+                ->lockForUpdate()
+                ->findOrFail($borongan->id);
+
+            if (in_array($locked->status_proyek, [StatusProyek::Selesai, StatusProyek::Dibatalkan], true)) {
+                return;
+            }
+
+            $restoreItems = $locked->details->map(fn (DetailBorongan $detail): array => [
+                'material_id' => $detail->material_id,
+                'qty' => $detail->jumlah_material,
+            ])->all();
+
+            $this->stokService->restoreMaterials($restoreItems);
+
+            $locked->update([
+                'status_proyek' => StatusProyek::Dibatalkan,
+                'status_pembayaran' => StatusPembayaran::Dibatalkan,
+                'tanggal_lunas' => null,
+            ]);
+
+            $locked->jadwalPengirimen()
+                ->whereIn('status_pengiriman', [StatusPengiriman::Terjadwal->value, StatusPengiriman::Dikirim->value])
+                ->update(['status_pengiriman' => StatusPengiriman::Dibatalkan->value]);
+        });
+
+        return back()->with('success', "Pesanan borongan {$borongan->kode_borongan} dibatalkan dan stok material dikembalikan.");
     }
 
     public function pdf(PesananBorongan $borongan): Response

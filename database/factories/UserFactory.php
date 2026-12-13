@@ -25,22 +25,22 @@ class UserFactory extends Factory
             'nama_lengkap' => fake()->name(),
             'username' => fake()->unique()->userName(),
             'password' => static::$password ??= Hash::make('password'),
-            'role' => UserRole::Keluarga,
+            'role' => UserRole::Admin,
             'remember_token' => Str::random(10),
         ];
     }
 
-    public function pemilik(): static
+    public function superadmin(): static
     {
         return $this->state(fn (array $attributes): array => [
-            'role' => UserRole::Pemilik,
+            'role' => UserRole::Superadmin,
         ]);
     }
 
-    public function keluarga(): static
+    public function admin(): static
     {
         return $this->state(fn (array $attributes): array => [
-            'role' => UserRole::Keluarga,
+            'role' => UserRole::Admin,
         ]);
     }
 }

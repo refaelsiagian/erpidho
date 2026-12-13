@@ -42,7 +42,7 @@
 
     @if ($gaji->catatan)
         <div class="note-box">
-            <strong>Catatan Pemilik:</strong><br>
+            <strong>Catatan Superadmin:</strong><br>
             {{ $gaji->catatan }}
         </div>
     @endif

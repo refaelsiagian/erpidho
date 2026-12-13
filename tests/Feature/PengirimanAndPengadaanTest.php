@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\StatusPenerimaan;
 use App\Enums\StatusPengiriman;
+use App\Enums\StatusProyek;
 use App\Models\JadwalPengiriman;
 use App\Models\Material;
 use App\Models\Pengadaan;
@@ -20,13 +21,14 @@ class PengirimanAndPengadaanTest extends TestCase
 
     public function test_exact_time_delivery_conflict_is_blocked_with_reason(): void
     {
-        $user = User::factory()->keluarga()->create();
+        $user = User::factory()->admin()->create();
         $existingBorongan = PesananBorongan::factory()->create(['kode_borongan' => 'BRN-000101']);
+        $targetDate = now()->addDays(2)->toDateString();
 
         JadwalPengiriman::factory()->create([
             'kode_jadwal' => 'JDW-000101',
             'pesanan_borongan_id' => $existingBorongan->id,
-            'tanggal_kirim' => '2026-12-10',
+            'tanggal_kirim' => $targetDate,
             'jam_kirim' => '09:00',
             'alamat_pengiriman' => 'Jl. Pancing No. 12',
         ]);
@@ -37,7 +39,7 @@ class PengirimanAndPengadaanTest extends TestCase
             'jenis_referensi' => 'borongan',
             'referensi_id' => $newBorongan->id,
             'alamat_pengiriman' => 'Jl. Krakatau No. 5',
-            'tanggal_kirim' => '2026-12-10',
+            'tanggal_kirim' => $targetDate,
             'jam_kirim' => '09:00',
         ]);
 
@@ -47,9 +49,11 @@ class PengirimanAndPengadaanTest extends TestCase
 
     public function test_one_hour_buffer_shows_warning_then_allows_when_confirmed_without_mutating_order_total(): void
     {
-        $user = User::factory()->keluarga()->create();
+        $user = User::factory()->admin()->create();
+        $targetDate = now()->addDays(2)->toDateString();
+
         JadwalPengiriman::factory()->create([
-            'tanggal_kirim' => '2026-12-10',
+            'tanggal_kirim' => $targetDate,
             'jam_kirim' => '09:00',
         ]);
 
@@ -63,7 +67,7 @@ class PengirimanAndPengadaanTest extends TestCase
             'jenis_referensi' => 'borongan',
             'referensi_id' => $borongan->id,
             'alamat_pengiriman' => 'Jl. Gatot Subroto',
-            'tanggal_kirim' => '2026-12-10',
+            'tanggal_kirim' => $targetDate,
             'jam_kirim' => '09:45',
         ]);
 
@@ -75,7 +79,7 @@ class PengirimanAndPengadaanTest extends TestCase
             'jenis_referensi' => 'borongan',
             'referensi_id' => $borongan->id,
             'alamat_pengiriman' => 'Jl. Gatot Subroto',
-            'tanggal_kirim' => '2026-12-10',
+            'tanggal_kirim' => $targetDate,
             'jam_kirim' => '09:45',
             'confirm_buffer_warning' => '1',
         ]);
@@ -87,18 +91,21 @@ class PengirimanAndPengadaanTest extends TestCase
             'pesanan_borongan_id' => $borongan->id,
             'biaya_pengiriman' => 75000,
         ]);
+
+        $created = JadwalPengiriman::where('pesanan_borongan_id', $borongan->id)->firstOrFail();
+        $this->assertStringNotContainsString('Centang konfirmasi', (string) $created->catatan_bentrok);
     }
 
     public function test_pos_sale_without_delivery_option_cannot_be_scheduled(): void
     {
-        $user = User::factory()->keluarga()->create();
+        $user = User::factory()->admin()->create();
         $transaksi = TransaksiPenjualan::factory()->create(['perlu_pengiriman' => false]);
 
         $response = $this->actingAs($user)->post(route('pengiriman.store'), [
             'jenis_referensi' => 'penjualan',
             'referensi_id' => $transaksi->id,
             'alamat_pengiriman' => 'Jl. Asia No. 1',
-            'tanggal_kirim' => '2026-12-12',
+            'tanggal_kirim' => now()->addDays(3)->toDateString(),
             'jam_kirim' => '10:00',
         ]);
 
@@ -108,7 +115,7 @@ class PengirimanAndPengadaanTest extends TestCase
 
     public function test_pengadaan_receiving_increments_material_stock(): void
     {
-        $user = User::factory()->keluarga()->create();
+        $user = User::factory()->admin()->create();
         $supplier = Supplier::factory()->create();
         $material = Material::factory()->create([
             'stok_sisa' => 4,
@@ -142,7 +149,7 @@ class PengirimanAndPengadaanTest extends TestCase
 
     public function test_delivery_status_is_forward_only_and_selesai_is_locked(): void
     {
-        $user = User::factory()->keluarga()->create();
+        $user = User::factory()->admin()->create();
         $jadwal = JadwalPengiriman::factory()->create([
             'status_pengiriman' => StatusPengiriman::Terjadwal,
         ]);
@@ -174,7 +181,7 @@ class PengirimanAndPengadaanTest extends TestCase
 
     public function test_pengadaan_rejects_duplicate_material_lines(): void
     {
-        $user = User::factory()->keluarga()->create();
+        $user = User::factory()->admin()->create();
         $supplier = Supplier::factory()->create();
         $material = Material::factory()->create();
 
@@ -194,7 +201,7 @@ class PengirimanAndPengadaanTest extends TestCase
     {
         $this->travelTo('2026-11-26 14:00:00');
 
-        $user = User::factory()->keluarga()->create();
+        $user = User::factory()->admin()->create();
         $borongan = PesananBorongan::factory()->create();
         $supplier = Supplier::factory()->create();
         $material = Material::factory()->create();
@@ -225,5 +232,30 @@ class PengirimanAndPengadaanTest extends TestCase
                 ['material_id' => $material->id, 'jumlah_pesan' => 5, 'harga_beli_satuan' => 50000],
             ],
         ])->assertSessionHasErrors('tanggal_pesan');
+    }
+
+    public function test_completed_borongan_cannot_be_scheduled_and_superadmin_can_cancel_delivery_and_pengadaan(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $superadmin = User::factory()->superadmin()->create();
+
+        $completedBorongan = PesananBorongan::factory()->create(['status_proyek' => StatusProyek::Selesai]);
+        $this->actingAs($admin)->post(route('pengiriman.store'), [
+            'jenis_referensi' => 'borongan',
+            'referensi_id' => $completedBorongan->id,
+            'alamat_pengiriman' => 'Jl. Selesai',
+            'tanggal_kirim' => now()->addDay()->toDateString(),
+            'jam_kirim' => '10:00',
+        ])->assertSessionHasErrors('referensi_id');
+
+        $jadwal = JadwalPengiriman::factory()->create(['status_pengiriman' => StatusPengiriman::Terjadwal]);
+        $this->actingAs($admin)->patch(route('pengiriman.cancel', $jadwal))->assertForbidden();
+        $this->actingAs($superadmin)->patch(route('pengiriman.cancel', $jadwal))->assertRedirect();
+        $this->assertSame(StatusPengiriman::Dibatalkan, $jadwal->fresh()->status_pengiriman);
+
+        $pengadaan = Pengadaan::factory()->create(['status_penerimaan' => StatusPenerimaan::Dipesan]);
+        $this->actingAs($admin)->patch(route('pengadaan.cancel', $pengadaan))->assertForbidden();
+        $this->actingAs($superadmin)->patch(route('pengadaan.cancel', $pengadaan))->assertRedirect();
+        $this->assertSame(StatusPenerimaan::Dibatalkan, $pengadaan->fresh()->status_penerimaan);
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\MetodeBayar;
 use App\Enums\StatusPembayaran;
+use App\Enums\StatusPengiriman;
 use App\Models\DetailPenjualan;
 use App\Models\Material;
 use App\Models\Pelanggan;
@@ -54,7 +55,7 @@ class TransaksiPenjualanController extends Controller
             'materials' => Material::query()->where('stok_sisa', '>', 0)->orderBy('nama_barang')->get(),
             'pelanggans' => Pelanggan::query()->orderBy('nama_pelanggan')->get(),
             'metodeBayars' => MetodeBayar::cases(),
-            'statusPembayarans' => StatusPembayaran::cases(),
+            'statusPembayarans' => StatusPembayaran::creationCases(),
         ]);
     }
 
@@ -66,17 +67,18 @@ class TransaksiPenjualanController extends Controller
             'no_telepon_baru' => ['nullable', 'string', 'max:15', 'regex:/^[0-9+]+$/'],
             'alamat_baru' => ['nullable', 'string', 'max:150'],
             'metode_bayar' => ['required', Rule::enum(MetodeBayar::class)],
-            'status_pembayaran' => ['required', Rule::enum(StatusPembayaran::class)],
+            'status_pembayaran' => ['required', Rule::in(array_map(fn (StatusPembayaran $s): string => $s->value, StatusPembayaran::creationCases()))],
             'tanggal_lunas' => ['nullable', 'date', 'before_or_equal:today'],
             'perlu_pengiriman' => ['nullable', 'boolean'],
             'biaya_pengiriman' => ['nullable', 'integer', 'min:0'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.material_id' => ['required', 'integer', 'exists:materials,id'],
+            'items.*.material_id' => ['required', 'integer', 'distinct', 'exists:materials,id'],
             'items.*.jumlah' => ['required', 'integer', 'min:1'],
         ], [
             'tanggal_lunas.before_or_equal' => 'Tanggal lunas tidak boleh melebihi hari ini.',
             'items.required' => 'Pilih minimal satu material untuk transaksi.',
             'items.min' => 'Pilih minimal satu material untuk transaksi.',
+            'items.*.material_id.distinct' => 'Material tidak boleh dipilih ganda dalam satu transaksi.',
         ]);
 
         $transaksi = DB::transaction(function () use ($validated, $request): TransaksiPenjualan {
@@ -141,8 +143,14 @@ class TransaksiPenjualanController extends Controller
 
     public function updateStatus(Request $request, TransaksiPenjualan $penjualan): RedirectResponse
     {
+        if ($penjualan->status_pembayaran === StatusPembayaran::Dibatalkan) {
+            return back()->withErrors([
+                'status_pembayaran' => "Transaksi {$penjualan->kode_transaksi} sudah dibatalkan dan terkunci.",
+            ]);
+        }
+
         $validated = $request->validate([
-            'status_pembayaran' => ['required', Rule::enum(StatusPembayaran::class)],
+            'status_pembayaran' => ['required', Rule::in(array_map(fn (StatusPembayaran $s): string => $s->value, StatusPembayaran::creationCases()))],
             'tanggal_lunas' => ['nullable', 'date', 'before_or_equal:today'],
         ], [
             'tanggal_lunas.before_or_equal' => 'Tanggal lunas tidak boleh melebihi hari ini.',
@@ -153,9 +161,9 @@ class TransaksiPenjualanController extends Controller
         if (
             $penjualan->status_pembayaran === StatusPembayaran::Lunas
             && $newStatus === StatusPembayaran::BelumLunas
-            && ! $request->user()->isPemilik()
+            && ! $request->user()->isSuperadmin()
         ) {
-            abort(403, 'Hanya Pemilik yang berwenang mengembalikan status Lunas menjadi Belum Lunas.');
+            abort(403, 'Hanya Superadmin yang berwenang mengembalikan status Lunas menjadi Belum Lunas.');
         }
 
         $penjualan->update([
@@ -166,6 +174,43 @@ class TransaksiPenjualanController extends Controller
         ]);
 
         return back()->with('success', 'Status pembayaran transaksi berhasil diperbarui.');
+    }
+
+    public function cancel(TransaksiPenjualan $penjualan): RedirectResponse
+    {
+        if ($penjualan->status_pembayaran === StatusPembayaran::Dibatalkan) {
+            return back()->withErrors([
+                'status_pembayaran' => "Transaksi {$penjualan->kode_transaksi} sudah berstatus Dibatalkan.",
+            ]);
+        }
+
+        DB::transaction(function () use ($penjualan): void {
+            $locked = TransaksiPenjualan::with(['details', 'jadwalPengirimen'])
+                ->lockForUpdate()
+                ->findOrFail($penjualan->id);
+
+            if ($locked->status_pembayaran === StatusPembayaran::Dibatalkan) {
+                return;
+            }
+
+            $restoreItems = $locked->details->map(fn (DetailPenjualan $detail): array => [
+                'material_id' => $detail->material_id,
+                'qty' => $detail->jumlah,
+            ])->all();
+
+            $this->stokService->restoreMaterials($restoreItems);
+
+            $locked->update([
+                'status_pembayaran' => StatusPembayaran::Dibatalkan,
+                'tanggal_lunas' => null,
+            ]);
+
+            $locked->jadwalPengirimen()
+                ->whereIn('status_pengiriman', [StatusPengiriman::Terjadwal->value, StatusPengiriman::Dikirim->value])
+                ->update(['status_pengiriman' => StatusPengiriman::Dibatalkan->value]);
+        });
+
+        return back()->with('success', "Transaksi {$penjualan->kode_transaksi} dibatalkan dan stok material dikembalikan.");
     }
 
     public function pdf(TransaksiPenjualan $penjualan): Response

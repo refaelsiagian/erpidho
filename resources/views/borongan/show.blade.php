@@ -2,7 +2,10 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
         <a href="{{ route('borongan.index') }}" class="text-sm font-medium text-slate-600 hover:text-slate-900">← Kembali ke Daftar Borongan</a>
         <div class="flex flex-wrap items-center gap-2">
-            @if (! $borongan->jadwalPengiriman)
+            @if (
+                in_array($borongan->status_proyek, [\App\Enums\StatusProyek::Menunggu, \App\Enums\StatusProyek::Berjalan], true)
+                && (! $borongan->jadwalPengiriman || $borongan->jadwalPengiriman->status_pengiriman === \App\Enums\StatusPengiriman::Dibatalkan)
+            )
                 <a href="{{ route('pengiriman.create', ['jenis' => 'borongan', 'id' => $borongan->id]) }}" class="rounded-xl bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 text-sm font-semibold">+ Jadwalkan Pengiriman</a>
             @endif
             <a href="{{ route('borongan.pdf', $borongan) }}" class="rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-2 text-sm font-semibold">Unduh Nota PDF</a>
@@ -22,11 +25,17 @@
                 @php($color = match($borongan->status_proyek) {
                     \App\Enums\StatusProyek::Selesai => 'emerald',
                     \App\Enums\StatusProyek::Berjalan => 'sky',
+                    \App\Enums\StatusProyek::Dibatalkan => 'rose',
+                    default => 'amber',
+                })
+                @php($payColor = match($borongan->status_pembayaran) {
+                    \App\Enums\StatusPembayaran::Lunas => 'emerald',
+                    \App\Enums\StatusPembayaran::Dibatalkan => 'rose',
                     default => 'amber',
                 })
                 <div class="flex flex-wrap gap-1.5">
                     <x-badge :color="$color">{{ $borongan->status_proyek->value }}</x-badge>
-                    <x-badge :color="$borongan->isLunas() ? 'emerald' : 'amber'">{{ $borongan->status_pembayaran->value }} ({{ $borongan->metode_bayar->value }})</x-badge>
+                    <x-badge :color="$payColor">{{ $borongan->status_pembayaran->value }} ({{ $borongan->metode_bayar->value }})</x-badge>
                 </div>
             </div>
 
@@ -85,7 +94,10 @@
         <div class="space-y-4">
             <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
                 <h3 class="font-bold text-slate-900 text-sm">Status Pembayaran</h3>
-                @if (! $borongan->isLunas())
+                @if ($borongan->status_pembayaran === \App\Enums\StatusPembayaran::Dibatalkan)
+                    <x-badge color="rose">Dibatalkan (Terkunci)</x-badge>
+                    <p class="text-xs text-slate-500">Pesanan dibatalkan dan stok material telah dikembalikan.</p>
+                @elseif (! $borongan->isLunas())
                     <form
                         method="POST"
                         action="{{ route('borongan.payment', $borongan) }}"
@@ -106,7 +118,7 @@
                             Tandai Lunas
                         </button>
                     </form>
-                @elseif (auth()->user()->isPemilik())
+                @elseif (auth()->user()->isSuperadmin())
                     <x-badge color="emerald">Lunas ({{ $borongan->metode_bayar->value }})</x-badge>
                     @if ($borongan->tanggal_lunas)
                         <p class="text-xs text-slate-500">Tanggal Lunas: {{ $borongan->tanggal_lunas->format('d M Y') }}</p>
@@ -115,7 +127,7 @@
                         method="POST"
                         action="{{ route('borongan.payment', $borongan) }}"
                         class="pt-1"
-                        data-confirm="Kembalikan status pembayaran {{ $borongan->kode_borongan }} menjadi Belum Lunas? Tindakan ini khusus Pemilik."
+                        data-confirm="Kembalikan status pembayaran {{ $borongan->kode_borongan }} menjadi Belum Lunas? Tindakan ini khusus Superadmin."
                         data-confirm-title="Kembalikan Status Pembayaran"
                         data-confirm-button="Ya, Kembalikan"
                         data-confirm-variant="warning"
@@ -132,18 +144,21 @@
                     @if ($borongan->tanggal_lunas)
                         <p class="text-xs text-slate-500">Tanggal Lunas: {{ $borongan->tanggal_lunas->format('d M Y') }}</p>
                     @endif
-                    <p class="text-xs text-slate-500">Hanya Pemilik yang dapat mengubah kembali status Lunas.</p>
+                    <p class="text-xs text-slate-500">Hanya Superadmin yang dapat mengubah kembali status Lunas.</p>
                 @endif
             </div>
 
             <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
                 <h3 class="font-bold text-slate-900 text-sm">Status Proyek</h3>
-                @if ($borongan->status_proyek === \App\Enums\StatusProyek::Selesai)
+                @if ($borongan->status_proyek === \App\Enums\StatusProyek::Dibatalkan)
+                    <x-badge color="rose">Dibatalkan (Terkunci)</x-badge>
+                    <p class="text-xs text-slate-500">Pesanan borongan telah dibatalkan dan tidak dapat dilanjutkan.</p>
+                @elseif ($borongan->status_proyek === \App\Enums\StatusProyek::Selesai)
                     <x-badge color="emerald">Selesai (Terkunci)</x-badge>
                     <p class="text-xs text-slate-500">Proyek yang sudah diverifikasi Selesai tidak dapat dikembalikan ke status sebelumnya.</p>
-                @elseif ($borongan->status_proyek === \App\Enums\StatusProyek::Berjalan && ! auth()->user()->isPemilik())
+                @elseif ($borongan->status_proyek === \App\Enums\StatusProyek::Berjalan && ! auth()->user()->isSuperadmin())
                     <x-badge color="sky">Sedang Berjalan</x-badge>
-                    <p class="text-xs text-slate-500">Menunggu verifikasi Selesai oleh Pemilik (atau melalui menu Penggajian Tukang).</p>
+                    <p class="text-xs text-slate-500">Menunggu verifikasi Selesai oleh Superadmin sebelum masuk penggajian tukang.</p>
                 @else
                     @php($defaultNextStatus = $borongan->status_proyek === \App\Enums\StatusProyek::Menunggu
                         ? \App\Enums\StatusProyek::Berjalan->value
@@ -166,19 +181,40 @@
                             @if ($borongan->status_proyek === \App\Enums\StatusProyek::Menunggu)
                                 <option value="{{ \App\Enums\StatusProyek::Berjalan->value }}">Berjalan</option>
                             @endif
-                            @if (auth()->user()->isPemilik())
+                            @if (auth()->user()->isSuperadmin())
                                 <option value="{{ \App\Enums\StatusProyek::Selesai->value }}">Selesai (Verifikasi)</option>
                             @endif
                         </select>
                         <button type="submit" class="w-full rounded-xl bg-slate-900 hover:bg-slate-800 text-white py-2 text-sm font-semibold cursor-pointer">Perbarui Status</button>
                     </form>
                 @endif
-                @if (auth()->user()->isPemilik())
+                @if (auth()->user()->isSuperadmin() && $borongan->status_proyek === \App\Enums\StatusProyek::Selesai)
                     <a href="{{ route('penggajian.index') }}" class="block text-center text-xs font-semibold text-amber-600 hover:underline pt-1">
-                        Verifikasi &amp; Proses Gaji Tukang →
+                        Proses Gaji Tukang →
                     </a>
                 @endif
             </div>
+
+            @if (auth()->user()->isSuperadmin() && in_array($borongan->status_proyek, [\App\Enums\StatusProyek::Menunggu, \App\Enums\StatusProyek::Berjalan], true))
+                <div class="bg-white rounded-2xl border border-rose-200 p-5 shadow-xs space-y-2.5">
+                    <h3 class="font-bold text-rose-900 text-sm">Pembatalan Borongan</h3>
+                    <p class="text-xs text-slate-600">Entri tetap tersimpan dengan status Dibatalkan dan stok material dialokasikan kembali.</p>
+                    <form
+                        method="POST"
+                        action="{{ route('borongan.cancel', $borongan) }}"
+                        data-confirm="Batalkan pesanan borongan {{ $borongan->kode_borongan }}? Stok material akan dikembalikan otomatis."
+                        data-confirm-title="Batalkan Pesanan Borongan"
+                        data-confirm-button="Ya, Batalkan"
+                        data-confirm-variant="danger"
+                    >
+                        @csrf
+                        @method('PATCH')
+                        <button type="submit" class="w-full rounded-xl bg-rose-600 hover:bg-rose-700 text-white py-2 text-xs font-semibold cursor-pointer">
+                            Batalkan Borongan
+                        </button>
+                    </form>
+                </div>
+            @endif
 
             @if ($borongan->jadwalPengiriman)
                 <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-2 text-sm">

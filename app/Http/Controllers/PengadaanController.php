@@ -121,14 +121,22 @@ class PengadaanController extends Controller
 
     public function receive(Pengadaan $pengadaan): RedirectResponse
     {
+        if ($pengadaan->status_penerimaan === StatusPenerimaan::Dibatalkan) {
+            return back()->withErrors([
+                'status_penerimaan' => "Pengadaan {$pengadaan->kode_pengadaan} sudah dibatalkan dan tidak dapat diterima.",
+            ]);
+        }
+
         if ($pengadaan->status_penerimaan === StatusPenerimaan::Diterima) {
             return back()->with('warning', "Pengadaan {$pengadaan->kode_pengadaan} sudah pernah dikonfirmasi diterima.");
         }
 
-        DB::transaction(function () use ($pengadaan): void {
+        $marginWarnings = [];
+
+        DB::transaction(function () use ($pengadaan, &$marginWarnings): void {
             $lockedPengadaan = Pengadaan::with('details')->lockForUpdate()->findOrFail($pengadaan->id);
 
-            if ($lockedPengadaan->status_penerimaan === StatusPenerimaan::Diterima) {
+            if ($lockedPengadaan->status_penerimaan !== StatusPenerimaan::Dipesan) {
                 return;
             }
 
@@ -138,6 +146,10 @@ class PengadaanController extends Controller
 
                 if ($detail->harga_beli_satuan > 0) {
                     $material->update(['harga_beli' => $detail->harga_beli_satuan]);
+
+                    if ($material->harga_beli > $material->harga_jual) {
+                        $marginWarnings[] = $material->nama_barang;
+                    }
                 }
             }
 
@@ -147,7 +159,36 @@ class PengadaanController extends Controller
             ]);
         });
 
-        return back()->with('success', "Barang dari {$pengadaan->kode_pengadaan} diterima. Stok material bertambah otomatis.");
+        $redirect = back()->with('success', "Barang dari {$pengadaan->kode_pengadaan} diterima. Stok material bertambah otomatis.");
+
+        if ($marginWarnings !== []) {
+            $redirect->with('warning', 'Perhatian: harga beli melebihi harga jual pada material: '.implode(', ', $marginWarnings).'.');
+        }
+
+        return $redirect;
+    }
+
+    public function cancel(Pengadaan $pengadaan): RedirectResponse
+    {
+        if ($pengadaan->status_penerimaan !== StatusPenerimaan::Dipesan) {
+            return back()->withErrors([
+                'status_penerimaan' => "Pengadaan {$pengadaan->kode_pengadaan} berstatus {$pengadaan->status_penerimaan->value} dan tidak dapat dibatalkan.",
+            ]);
+        }
+
+        DB::transaction(function () use ($pengadaan): void {
+            $lockedPengadaan = Pengadaan::lockForUpdate()->findOrFail($pengadaan->id);
+
+            if ($lockedPengadaan->status_penerimaan !== StatusPenerimaan::Dipesan) {
+                return;
+            }
+
+            $lockedPengadaan->update([
+                'status_penerimaan' => StatusPenerimaan::Dibatalkan,
+            ]);
+        });
+
+        return back()->with('success', "Pesanan pengadaan {$pengadaan->kode_pengadaan} berhasil dibatalkan.");
     }
 
     public function pdf(Pengadaan $pengadaan): Response

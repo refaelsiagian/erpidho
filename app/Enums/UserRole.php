@@ -4,6 +4,6 @@ namespace App\Enums;
 
 enum UserRole: string
 {
-    case Pemilik = 'Pemilik';
-    case Keluarga = 'Keluarga';
+    case Superadmin = 'Superadmin';
+    case Admin = 'Admin';
 }

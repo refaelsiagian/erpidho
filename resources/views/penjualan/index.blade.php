@@ -35,7 +35,12 @@
                             <td class="px-4 py-3 font-medium text-slate-800">{{ $trx->pelanggan?->nama_pelanggan ?? 'Pelanggan Umum' }}</td>
                             <td class="px-4 py-3 text-slate-600">{{ $trx->metode_bayar->value }}</td>
                             <td class="px-4 py-3">
-                                <x-badge :color="$trx->status_pembayaran === \App\Enums\StatusPembayaran::Lunas ? 'emerald' : 'amber'">{{ $trx->status_pembayaran->value }}</x-badge>
+                                @php($payColor = match($trx->status_pembayaran) {
+                                    \App\Enums\StatusPembayaran::Lunas => 'emerald',
+                                    \App\Enums\StatusPembayaran::Dibatalkan => 'rose',
+                                    default => 'amber',
+                                })
+                                <x-badge :color="$payColor">{{ $trx->status_pembayaran->value }}</x-badge>
                             </td>
                             <td class="px-4 py-3 text-right font-semibold text-slate-900">{{ \App\Support\Rupiah::format($trx->total_bayar) }}</td>
                             <td class="px-4 py-3 text-right whitespace-nowrap space-x-2">

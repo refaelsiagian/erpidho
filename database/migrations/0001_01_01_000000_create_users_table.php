@@ -17,7 +17,7 @@ return new class extends Migration
             $table->string('nama_lengkap', 50);
             $table->string('username', 30)->unique();
             $table->string('password');
-            $table->string('role', 15)->default('Keluarga');
+            $table->string('role', 15)->default('Admin');
             $table->rememberToken();
             $table->timestamps();
         });

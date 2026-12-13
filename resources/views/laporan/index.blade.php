@@ -108,5 +108,66 @@
             </div>
         </section>
     </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <section class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-100 font-bold text-slate-900 text-sm">Rekap Pengadaan Bahan Diterima</div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-100 text-xs">
+                    <thead class="bg-slate-50 text-left font-semibold text-slate-500 uppercase">
+                        <tr>
+                            <th class="px-4 py-2.5">Kode PGD</th>
+                            <th class="px-4 py-2.5">Supplier</th>
+                            <th class="px-4 py-2.5">Tanggal Terima</th>
+                            <th class="px-4 py-2.5 text-right">Nominal</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @forelse ($pengadaans as $pgd)
+                            <tr>
+                                <td class="px-4 py-2 font-mono">{{ $pgd->kode_pengadaan }}</td>
+                                <td class="px-4 py-2">{{ $pgd->supplier->nama_supplier }}</td>
+                                <td class="px-4 py-2">{{ $pgd->tanggal_terima?->format('d/m/Y') }}</td>
+                                <td class="px-4 py-2 text-right font-semibold">{{ \App\Support\Rupiah::format($pgd->total_pengadaan) }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="4" class="px-4 py-6 text-center text-slate-500">Tidak ada pengadaan diterima pada periode ini.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-100 font-bold text-slate-900 text-sm">Rekap Penggajian Tukang Dibayar</div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-slate-100 text-xs">
+                    <thead class="bg-slate-50 text-left font-semibold text-slate-500 uppercase">
+                        <tr>
+                            <th class="px-4 py-2.5">Kode</th>
+                            <th class="px-4 py-2.5">Tukang &amp; Proyek</th>
+                            <th class="px-4 py-2.5">Tgl Dibayar</th>
+                            <th class="px-4 py-2.5 text-right">Nominal</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @forelse ($penggajians as $gaji)
+                            <tr>
+                                <td class="px-4 py-2 font-mono">{{ $gaji->kode_gaji }}</td>
+                                <td class="px-4 py-2">
+                                    <p class="font-medium text-slate-900">{{ $gaji->karyawanTukang->nama_tukang }}</p>
+                                    <p class="text-[11px] text-slate-500">{{ $gaji->pesananBorongan->kode_borongan }}</p>
+                                </td>
+                                <td class="px-4 py-2">{{ $gaji->tanggal_dibayar?->format('d/m/Y') }}</td>
+                                <td class="px-4 py-2 text-right font-semibold">{{ \App\Support\Rupiah::format($gaji->total_gaji) }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="4" class="px-4 py-6 text-center text-slate-500">Tidak ada gaji dibayar pada periode ini.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
 </x-app-layout>
 

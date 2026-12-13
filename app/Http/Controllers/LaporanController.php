@@ -19,11 +19,25 @@ class LaporanController extends Controller
 {
     public function index(Request $request): View
     {
+        $request->validate([
+            'dari' => ['nullable', 'date'],
+            'sampai' => ['nullable', 'date', 'after_or_equal:dari'],
+        ], [
+            'sampai.after_or_equal' => 'Tanggal Sampai tidak boleh lebih awal dari Tanggal Dari.',
+        ]);
+
         return view('laporan.index', $this->buildReportData($request));
     }
 
     public function pdf(Request $request): Response
     {
+        $request->validate([
+            'dari' => ['nullable', 'date'],
+            'sampai' => ['nullable', 'date', 'after_or_equal:dari'],
+        ], [
+            'sampai.after_or_equal' => 'Tanggal Sampai tidak boleh lebih awal dari Tanggal Dari.',
+        ]);
+
         $data = $this->buildReportData($request);
 
         $pdf = Pdf::loadView('pdf.laporan-operasional', $data)
@@ -94,6 +108,7 @@ class LaporanController extends Controller
         $totalPengadaan = (int) $pengadaans->sum('total_pengadaan');
 
         $totalPengadaanSemua = (int) Pengadaan::query()
+            ->where('status_penerimaan', '!=', StatusPenerimaan::Dibatalkan)
             ->whereDate('tanggal_pesan', '>=', $dari)
             ->whereDate('tanggal_pesan', '<=', $sampai)
             ->sum('total_pengadaan');

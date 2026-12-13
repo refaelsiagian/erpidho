@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Material;
 use App\Models\Pelanggan;
 use App\Support\CodeGenerator;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\ValidationException;
 
 class StokService
@@ -19,17 +20,7 @@ class StokService
      */
     public function deductMaterials(array $items): array
     {
-        $groupedQty = [];
-        foreach ($items as $item) {
-            $materialId = (int) $item['material_id'];
-            $groupedQty[$materialId] = ($groupedQty[$materialId] ?? 0) + (int) $item['qty'];
-        }
-
-        $materials = Material::query()
-            ->whereIn('id', array_keys($groupedQty))
-            ->lockForUpdate()
-            ->get()
-            ->keyBy('id');
+        [$groupedQty, $materials] = $this->lockMaterialsByQty($items);
 
         foreach ($groupedQty as $materialId => $totalNeeded) {
             $material = $materials->get($materialId);
@@ -64,6 +55,47 @@ class StokService
         }
 
         return $prepared;
+    }
+
+    /**
+     * Restore stock quantities for cancelled orders inside an active DB transaction.
+     *
+     * @param  array<int, array{material_id: int, qty: int}>  $items
+     */
+    public function restoreMaterials(array $items): void
+    {
+        if ($items === []) {
+            return;
+        }
+
+        [$groupedQty, $materials] = $this->lockMaterialsByQty($items);
+
+        foreach ($groupedQty as $materialId => $qty) {
+            $materials->get($materialId)?->increment('stok_sisa', $qty);
+        }
+    }
+
+    /**
+     * Group line-item quantities by material ID and lock matching Material rows.
+     *
+     * @param  array<int, array{material_id: int, qty: int}>  $items
+     * @return array{0: array<int, int>, 1: Collection<int, Material>}
+     */
+    private function lockMaterialsByQty(array $items): array
+    {
+        $groupedQty = [];
+        foreach ($items as $item) {
+            $materialId = (int) $item['material_id'];
+            $groupedQty[$materialId] = ($groupedQty[$materialId] ?? 0) + (int) $item['qty'];
+        }
+
+        $materials = Material::query()
+            ->whereIn('id', array_keys($groupedQty))
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
+
+        return [$groupedQty, $materials];
     }
 
     /**

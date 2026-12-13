@@ -41,7 +41,7 @@
         </div>
 
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
-            @if (auth()->user()->isPemilik())
+            @if (auth()->user()->isSuperadmin())
                 <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Gaji Tukang Belum Dibayar</p>
                 <p class="mt-2 text-2xl font-bold text-amber-600">{{ \App\Support\Rupiah::format($gajiBelumDibayar) }}</p>
                 <p class="mt-1 text-xs text-slate-500">

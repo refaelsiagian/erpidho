@@ -23,7 +23,7 @@
             </button>
         </form>
 
-        @if (auth()->user()->isPemilik())
+        @if (auth()->user()->isSuperadmin())
             <a href="{{ route('materials.create') }}" class="inline-flex items-center justify-center rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold px-4 py-2 text-sm transition">
                 + Tambah Material
             </a>
@@ -41,7 +41,7 @@
                         <th class="px-4 py-3 text-right">Harga Beli</th>
                         <th class="px-4 py-3 text-right">Harga Jual</th>
                         <th class="px-4 py-3 text-center">Stok</th>
-                        @if (auth()->user()->isPemilik())
+                        @if (auth()->user()->isSuperadmin())
                             <th class="px-4 py-3 text-right">Aksi</th>
                         @endif
                     </tr>
@@ -61,7 +61,7 @@
                                     <x-badge color="emerald">{{ $item->stok_sisa }} (Min {{ $item->batas_minimum }})</x-badge>
                                 @endif
                             </td>
-                            @if (auth()->user()->isPemilik())
+                            @if (auth()->user()->isSuperadmin())
                                 <td class="px-4 py-3 text-right whitespace-nowrap space-x-2">
                                     <a href="{{ route('materials.edit', $item) }}" class="text-amber-600 hover:text-amber-700 font-medium">Ubah</a>
                                     <form

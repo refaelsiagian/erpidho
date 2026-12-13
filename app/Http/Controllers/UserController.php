@@ -26,7 +26,7 @@ class UserController extends Controller
     public function create(): View
     {
         return view('master.users.form', [
-            'pengguna' => new User(['role' => UserRole::Keluarga]),
+            'pengguna' => new User(['role' => UserRole::Admin]),
             'roles' => UserRole::cases(),
         ]);
     }

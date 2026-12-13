@@ -43,6 +43,56 @@
         </tbody>
     </table>
 
+    <div class="doc-title" style="font-size: 12px;">Rekap Pengadaan Bahan Diterima</div>
+    <table class="items" style="margin-bottom: 16px;">
+        <thead>
+            <tr>
+                <th>Kode PGD</th>
+                <th>Supplier</th>
+                <th class="center">Tanggal Terima</th>
+                <th class="right">Nominal</th>
+            </tr>
+        </thead>
+        <tbody>
+            @forelse ($pengadaans as $pgd)
+                <tr>
+                    <td>{{ $pgd->kode_pengadaan }}</td>
+                    <td>{{ $pgd->supplier->nama_supplier }}</td>
+                    <td class="center">{{ $pgd->tanggal_terima?->format('d/m/Y') }}</td>
+                    <td class="right">{{ \App\Support\Rupiah::format($pgd->total_pengadaan) }}</td>
+                </tr>
+            @empty
+                <tr><td colspan="4" class="center">Tidak ada pengadaan diterima pada periode ini.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
+
+    <div class="doc-title" style="font-size: 12px;">Rekap Penggajian Tukang Dibayar</div>
+    <table class="items" style="margin-bottom: 16px;">
+        <thead>
+            <tr>
+                <th>Kode</th>
+                <th>Tukang</th>
+                <th>Proyek</th>
+                <th class="center">Tanggal Dibayar</th>
+                <th class="right">Nominal</th>
+            </tr>
+        </thead>
+        <tbody>
+            @forelse ($penggajians as $gaji)
+                <tr>
+                    <td>{{ $gaji->kode_gaji }}</td>
+                    <td>{{ $gaji->karyawanTukang->nama_tukang }}</td>
+                    <td>{{ $gaji->pesananBorongan->kode_borongan }}</td>
+                    <td class="center">{{ $gaji->tanggal_dibayar?->format('d/m/Y') }}</td>
+                    <td class="right">{{ \App\Support\Rupiah::format($gaji->total_gaji) }}</td>
+                </tr>
+            @empty
+                <tr><td colspan="5" class="center">Tidak ada gaji dibayar pada periode ini.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
+
     <div class="doc-title" style="font-size: 12px;">Laporan Sisa Stok Material</div>
     <table class="items">
         <thead>

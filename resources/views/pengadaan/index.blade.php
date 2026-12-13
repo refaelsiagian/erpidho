@@ -54,7 +54,12 @@
                             <td class="px-4 py-3 font-semibold text-slate-900">{{ $p->supplier->nama_supplier }}</td>
                             <td class="px-4 py-3 text-slate-600">{{ $p->tanggal_pesan->format('d M Y') }}</td>
                             <td class="px-4 py-3">
-                                <x-badge :color="$p->status_penerimaan === \App\Enums\StatusPenerimaan::Diterima ? 'emerald' : 'amber'">{{ $p->status_penerimaan->value }}</x-badge>
+                                @php($pgdColor = match($p->status_penerimaan) {
+                                    \App\Enums\StatusPenerimaan::Diterima => 'emerald',
+                                    \App\Enums\StatusPenerimaan::Dibatalkan => 'rose',
+                                    default => 'amber',
+                                })
+                                <x-badge :color="$pgdColor">{{ $p->status_penerimaan->value }}</x-badge>
                             </td>
                             <td class="px-4 py-3 text-right font-semibold">{{ \App\Support\Rupiah::format($p->total_pengadaan) }}</td>
                             <td class="px-4 py-3 text-right whitespace-nowrap space-x-2">

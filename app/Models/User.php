@@ -44,9 +44,9 @@ class User extends Authenticatable
         ];
     }
 
-    public function isPemilik(): bool
+    public function isSuperadmin(): bool
     {
-        return $this->role === UserRole::Pemilik;
+        return $this->role === UserRole::Superadmin;
     }
 
     public function transaksiPenjualans(): HasMany

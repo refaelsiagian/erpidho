@@ -40,18 +40,18 @@ class DatabaseSeeder extends Seeder
     {
         $pemilik = User::create([
             'kode_user' => 'USR-001',
-            'nama_lengkap' => 'Ridho Pratama (Pemilik)',
-            'username' => 'pemilik',
+            'nama_lengkap' => 'Ridho Pratama (Superadmin)',
+            'username' => 'superadmin',
             'password' => Hash::make('password'),
-            'role' => UserRole::Pemilik,
+            'role' => UserRole::Superadmin,
         ]);
 
         $keluarga = User::create([
             'kode_user' => 'USR-002',
-            'nama_lengkap' => 'Siti Aminah (Keluarga)',
-            'username' => 'keluarga',
+            'nama_lengkap' => 'Siti Aminah (Admin)',
+            'username' => 'admin',
             'password' => Hash::make('password'),
-            'role' => UserRole::Keluarga,
+            'role' => UserRole::Admin,
         ]);
 
         $materials = collect([

@@ -2,7 +2,11 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
         <a href="{{ route('penjualan.index') }}" class="text-sm font-medium text-slate-600 hover:text-slate-900">← Kembali ke Daftar Penjualan</a>
         <div class="flex flex-wrap items-center gap-2">
-            @if ($transaksi->perlu_pengiriman && ! $transaksi->jadwalPengiriman)
+            @if (
+                $transaksi->status_pembayaran !== \App\Enums\StatusPembayaran::Dibatalkan
+                && $transaksi->perlu_pengiriman
+                && (! $transaksi->jadwalPengiriman || $transaksi->jadwalPengiriman->status_pengiriman === \App\Enums\StatusPengiriman::Dibatalkan)
+            )
                 <a href="{{ route('pengiriman.create', ['jenis' => 'penjualan', 'id' => $transaksi->id]) }}" class="rounded-xl bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 text-sm font-semibold">+ Jadwalkan Pengiriman</a>
             @endif
             <a href="{{ route('penjualan.pdf', $transaksi) }}" class="rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-2 text-sm font-semibold">Unduh Nota PDF</a>
@@ -17,7 +21,12 @@
                     <h2 class="text-xl font-bold text-slate-900">{{ $transaksi->kode_transaksi }}</h2>
                     <p class="text-xs text-slate-500 mt-1">{{ $transaksi->tanggal->format('d M Y, H:i') }} · Kasir: {{ $transaksi->user->nama_lengkap }}</p>
                 </div>
-                <x-badge :color="$transaksi->status_pembayaran === \App\Enums\StatusPembayaran::Lunas ? 'emerald' : 'amber'">
+                @php($payColor = match($transaksi->status_pembayaran) {
+                    \App\Enums\StatusPembayaran::Lunas => 'emerald',
+                    \App\Enums\StatusPembayaran::Dibatalkan => 'rose',
+                    default => 'amber',
+                })
+                <x-badge :color="$payColor">
                     {{ $transaksi->status_pembayaran->value }} ({{ $transaksi->metode_bayar->value }})
                 </x-badge>
             </div>
@@ -69,7 +78,10 @@
         <div class="space-y-4">
             <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
                 <h3 class="font-bold text-slate-900 text-sm">Status Pembayaran</h3>
-                @if ($transaksi->status_pembayaran === \App\Enums\StatusPembayaran::BelumLunas)
+                @if ($transaksi->status_pembayaran === \App\Enums\StatusPembayaran::Dibatalkan)
+                    <x-badge color="rose">Dibatalkan (Terkunci)</x-badge>
+                    <p class="text-xs text-slate-500">Transaksi dibatalkan dan stok material telah dikembalikan.</p>
+                @elseif ($transaksi->status_pembayaran === \App\Enums\StatusPembayaran::BelumLunas)
                     <form
                         method="POST"
                         action="{{ route('penjualan.status', $transaksi) }}"
@@ -90,7 +102,7 @@
                             Tandai Lunas
                         </button>
                     </form>
-                @elseif (auth()->user()->isPemilik())
+                @elseif (auth()->user()->isSuperadmin())
                     <x-badge color="emerald">Lunas</x-badge>
                     @if ($transaksi->tanggal_lunas)
                         <p class="text-xs text-slate-500">Tanggal Lunas: {{ $transaksi->tanggal_lunas->format('d M Y') }}</p>
@@ -99,7 +111,7 @@
                         method="POST"
                         action="{{ route('penjualan.status', $transaksi) }}"
                         class="pt-1"
-                        data-confirm="Kembalikan status transaksi {{ $transaksi->kode_transaksi }} menjadi Belum Lunas? Tindakan ini khusus Pemilik."
+                        data-confirm="Kembalikan status transaksi {{ $transaksi->kode_transaksi }} menjadi Belum Lunas? Tindakan ini khusus Superadmin."
                         data-confirm-title="Kembalikan Status Pembayaran"
                         data-confirm-button="Ya, Kembalikan"
                         data-confirm-variant="warning"
@@ -116,9 +128,30 @@
                     @if ($transaksi->tanggal_lunas)
                         <p class="text-xs text-slate-500">Tanggal Lunas: {{ $transaksi->tanggal_lunas->format('d M Y') }}</p>
                     @endif
-                    <p class="text-xs text-slate-500">Hanya Pemilik yang dapat mengubah kembali status Lunas.</p>
+                    <p class="text-xs text-slate-500">Hanya Superadmin yang dapat mengubah kembali status Lunas.</p>
                 @endif
             </div>
+
+            @if (auth()->user()->isSuperadmin() && $transaksi->status_pembayaran !== \App\Enums\StatusPembayaran::Dibatalkan)
+                <div class="bg-white rounded-2xl border border-rose-200 p-5 shadow-xs space-y-2.5">
+                    <h3 class="font-bold text-rose-900 text-sm">Pembatalan Transaksi</h3>
+                    <p class="text-xs text-slate-600">Entri tetap tersimpan dengan status Dibatalkan dan stok material akan dikembalikan.</p>
+                    <form
+                        method="POST"
+                        action="{{ route('penjualan.cancel', $transaksi) }}"
+                        data-confirm="Batalkan transaksi {{ $transaksi->kode_transaksi }}? Stok material akan dikembalikan otomatis."
+                        data-confirm-title="Batalkan Transaksi POS"
+                        data-confirm-button="Ya, Batalkan"
+                        data-confirm-variant="danger"
+                    >
+                        @csrf
+                        @method('PATCH')
+                        <button type="submit" class="w-full rounded-xl bg-rose-600 hover:bg-rose-700 text-white py-2 text-xs font-semibold cursor-pointer">
+                            Batalkan Transaksi
+                        </button>
+                    </form>
+                </div>
+            @endif
 
             @if ($transaksi->jadwalPengiriman)
                 <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-2 text-sm">

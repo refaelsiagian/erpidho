@@ -22,7 +22,7 @@
                             <td class="px-4 py-3 font-semibold text-slate-900">{{ $u->nama_lengkap }}</td>
                             <td class="px-4 py-3 text-slate-700">{{ $u->username }}</td>
                             <td class="px-4 py-3">
-                                <x-badge :color="$u->isPemilik() ? 'amber' : 'sky'">{{ $u->role->value }}</x-badge>
+                                <x-badge :color="$u->isSuperadmin() ? 'amber' : 'sky'">{{ $u->role->value }}</x-badge>
                             </td>
                             <td class="px-4 py-3 text-right whitespace-nowrap space-x-2">
                                 <a href="{{ route('pengguna.edit', $u) }}" class="text-amber-600 hover:text-amber-700 font-medium">Ubah</a>

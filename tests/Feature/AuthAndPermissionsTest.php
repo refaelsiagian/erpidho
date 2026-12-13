@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Material;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -13,7 +14,7 @@ class AuthAndPermissionsTest extends TestCase
 
     public function test_user_can_login_with_username_and_password(): void
     {
-        $user = User::factory()->pemilik()->create([
+        $user = User::factory()->superadmin()->create([
             'username' => 'ridho_owner',
             'password' => 'secret123',
         ]);
@@ -29,13 +30,13 @@ class AuthAndPermissionsTest extends TestCase
 
     public function test_login_fails_with_invalid_password(): void
     {
-        User::factory()->keluarga()->create([
-            'username' => 'siti_keluarga',
+        User::factory()->admin()->create([
+            'username' => 'siti_admin',
             'password' => 'secret123',
         ]);
 
         $response = $this->post(route('login.authenticate'), [
-            'username' => 'siti_keluarga',
+            'username' => 'siti_admin',
             'password' => 'wrong-password',
         ]);
 
@@ -43,7 +44,7 @@ class AuthAndPermissionsTest extends TestCase
         $this->assertGuest();
     }
 
-    public static function pemilikOnlyRoutes(): array
+    public static function superadminOnlyRoutes(): array
     {
         return [
             'penggajian' => ['/penggajian'],
@@ -55,34 +56,35 @@ class AuthAndPermissionsTest extends TestCase
         ];
     }
 
-    #[DataProvider('pemilikOnlyRoutes')]
-    public function test_keluarga_is_forbidden_from_pemilik_only_routes(string $uri): void
+    #[DataProvider('superadminOnlyRoutes')]
+    public function test_admin_is_forbidden_from_superadmin_only_routes(string $uri): void
     {
-        $keluarga = User::factory()->keluarga()->create();
+        $admin = User::factory()->admin()->create();
 
-        $this->actingAs($keluarga)
+        $this->actingAs($admin)
             ->get($uri)
             ->assertForbidden();
     }
 
-    public function test_keluarga_can_access_daily_operational_routes(): void
+    public function test_admin_can_access_daily_operational_routes(): void
     {
-        $keluarga = User::factory()->keluarga()->create();
+        $admin = User::factory()->admin()->create();
 
-        $this->actingAs($keluarga)->get(route('dashboard'))->assertOk();
-        $this->actingAs($keluarga)->get(route('penjualan.index'))->assertOk();
-        $this->actingAs($keluarga)->get(route('borongan.index'))->assertOk();
-        $this->actingAs($keluarga)->get(route('pengiriman.index'))->assertOk();
-        $this->actingAs($keluarga)->get(route('pengadaan.index'))->assertOk();
-        $this->actingAs($keluarga)->get(route('materials.index'))->assertOk();
-        $this->actingAs($keluarga)->get(route('pelanggans.index'))->assertOk();
+        $this->actingAs($admin)->get(route('dashboard'))->assertOk();
+        $this->actingAs($admin)->get(route('penjualan.index'))->assertOk();
+        $this->actingAs($admin)->get(route('borongan.index'))->assertOk();
+        $this->actingAs($admin)->get(route('pengiriman.index'))->assertOk();
+        $this->actingAs($admin)->get(route('pengadaan.index'))->assertOk();
+        $this->actingAs($admin)->get(route('materials.index'))->assertOk();
+        $this->actingAs($admin)->get(route('pelanggans.index'))->assertOk();
     }
 
     public function test_all_authenticated_and_guest_pages_render_successfully(): void
     {
         $this->get(route('login'))->assertOk();
 
-        $pemilik = User::factory()->pemilik()->create();
+        $superadmin = User::factory()->superadmin()->create();
+        Material::factory()->stokKritis()->create();
 
         foreach ([
             route('dashboard'),
@@ -104,10 +106,11 @@ class AuthAndPermissionsTest extends TestCase
             route('pengiriman.create'),
             route('pengadaan.index'),
             route('pengadaan.create'),
+            route('pengadaan.create', ['kritis' => 1]),
             route('penggajian.index'),
             route('laporan.index'),
         ] as $url) {
-            $this->actingAs($pemilik)->get($url)->assertOk();
+            $this->actingAs($superadmin)->get($url)->assertOk();
         }
     }
 }

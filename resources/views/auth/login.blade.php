@@ -59,11 +59,13 @@
             </button>
         </form>
 
-        <div class="border-t border-slate-100 pt-4 text-xs text-slate-500 space-y-1">
-            <p class="font-semibold text-slate-600">Akun Demo (Sample):</p>
-            <p>Pemilik: <code class="bg-slate-100 px-1.5 py-0.5 rounded">pemilik</code> / <code class="bg-slate-100 px-1.5 py-0.5 rounded">password</code></p>
-            <p>Keluarga: <code class="bg-slate-100 px-1.5 py-0.5 rounded">keluarga</code> / <code class="bg-slate-100 px-1.5 py-0.5 rounded">password</code></p>
-        </div>
+        @if (app()->isLocal())
+            <div class="border-t border-slate-100 pt-4 text-xs text-slate-500 space-y-1">
+                <p class="font-semibold text-slate-600">Akun Demo (Sample):</p>
+                <p>Superadmin: <code class="bg-slate-100 px-1.5 py-0.5 rounded">superadmin</code> / <code class="bg-slate-100 px-1.5 py-0.5 rounded">password</code></p>
+                <p>Admin: <code class="bg-slate-100 px-1.5 py-0.5 rounded">admin</code> / <code class="bg-slate-100 px-1.5 py-0.5 rounded">password</code></p>
+            </div>
+        @endif
     </div>
 </x-guest-layout>
 

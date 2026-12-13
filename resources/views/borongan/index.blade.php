@@ -48,12 +48,18 @@
                                 @php($color = match($b->status_proyek) {
                                     \App\Enums\StatusProyek::Selesai => 'emerald',
                                     \App\Enums\StatusProyek::Berjalan => 'sky',
+                                    \App\Enums\StatusProyek::Dibatalkan => 'rose',
                                     default => 'amber',
                                 })
                                 <x-badge :color="$color">{{ $b->status_proyek->value }}</x-badge>
                             </td>
                             <td class="px-4 py-3">
-                                <x-badge :color="$b->isLunas() ? 'emerald' : 'amber'">{{ $b->status_pembayaran->value }}</x-badge>
+                                @php($payColor = match($b->status_pembayaran) {
+                                    \App\Enums\StatusPembayaran::Lunas => 'emerald',
+                                    \App\Enums\StatusPembayaran::Dibatalkan => 'rose',
+                                    default => 'amber',
+                                })
+                                <x-badge :color="$payColor">{{ $b->status_pembayaran->value }}</x-badge>
                             </td>
                             <td class="px-4 py-3 text-right font-semibold text-slate-900">{{ \App\Support\Rupiah::format($b->total_biaya) }}</td>
                             <td class="px-4 py-3 text-right whitespace-nowrap space-x-2">

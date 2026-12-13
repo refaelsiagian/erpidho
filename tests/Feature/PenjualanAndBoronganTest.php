@@ -19,7 +19,7 @@ class PenjualanAndBoronganTest extends TestCase
 
     public function test_direct_sale_deducts_stock_calculates_total_and_renders_pdf(): void
     {
-        $user = User::factory()->keluarga()->create();
+        $user = User::factory()->admin()->create();
         $material = Material::factory()->create([
             'harga_jual' => 75000,
             'stok_sisa' => 20,
@@ -53,7 +53,7 @@ class PenjualanAndBoronganTest extends TestCase
 
     public function test_direct_sale_fails_when_stock_is_insufficient(): void
     {
-        $user = User::factory()->keluarga()->create();
+        $user = User::factory()->admin()->create();
         $material = Material::factory()->create([
             'stok_sisa' => 2,
         ]);
@@ -73,7 +73,7 @@ class PenjualanAndBoronganTest extends TestCase
 
     public function test_borongan_order_deducts_stock_and_includes_manual_biaya_jasa(): void
     {
-        $user = User::factory()->keluarga()->create();
+        $user = User::factory()->admin()->create();
         $pelanggan = Pelanggan::factory()->create();
         $material = Material::factory()->create([
             'harga_jual' => 50000,
@@ -115,77 +115,77 @@ class PenjualanAndBoronganTest extends TestCase
 
     public function test_borongan_status_is_forward_only_and_selesai_is_locked(): void
     {
-        $keluarga = User::factory()->keluarga()->create();
-        $pemilik = User::factory()->pemilik()->create();
+        $admin = User::factory()->admin()->create();
+        $superadmin = User::factory()->superadmin()->create();
         $borongan = PesananBorongan::factory()->create(['status_proyek' => StatusProyek::Menunggu]);
 
-        // Keluarga can move Menunggu -> Berjalan
-        $this->actingAs($keluarga)
+        // Admin can move Menunggu -> Berjalan
+        $this->actingAs($admin)
             ->patch(route('borongan.status', $borongan), ['status_proyek' => StatusProyek::Berjalan->value])
             ->assertRedirect();
         $this->assertSame(StatusProyek::Berjalan, $borongan->fresh()->status_proyek);
 
         // Cannot revert Berjalan -> Menunggu
-        $this->actingAs($pemilik)
+        $this->actingAs($superadmin)
             ->patch(route('borongan.status', $borongan), ['status_proyek' => StatusProyek::Menunggu->value])
             ->assertSessionHasErrors('status_proyek');
 
-        // Pemilik verifies Berjalan -> Selesai
-        $this->actingAs($pemilik)
+        // Superadmin verifies Berjalan -> Selesai
+        $this->actingAs($superadmin)
             ->patch(route('borongan.status', $borongan), ['status_proyek' => StatusProyek::Selesai->value])
             ->assertRedirect();
         $this->assertSame(StatusProyek::Selesai, $borongan->fresh()->status_proyek);
 
-        // Neither Keluarga nor Pemilik can revert Selesai
-        $this->actingAs($keluarga)
+        // Neither Admin nor Superadmin can revert Selesai
+        $this->actingAs($admin)
             ->patch(route('borongan.status', $borongan), ['status_proyek' => StatusProyek::Berjalan->value])
             ->assertSessionHasErrors('status_proyek');
-        $this->actingAs($pemilik)
+        $this->actingAs($superadmin)
             ->patch(route('borongan.status', $borongan), ['status_proyek' => StatusProyek::Berjalan->value])
             ->assertSessionHasErrors('status_proyek');
         $this->assertSame(StatusProyek::Selesai, $borongan->fresh()->status_proyek);
     }
 
-    public function test_only_pemilik_can_revert_lunas_payment_status(): void
+    public function test_only_superadmin_can_revert_lunas_payment_status(): void
     {
-        $keluarga = User::factory()->keluarga()->create();
-        $pemilik = User::factory()->pemilik()->create();
+        $admin = User::factory()->admin()->create();
+        $superadmin = User::factory()->superadmin()->create();
         $transaksi = TransaksiPenjualan::factory()->create([
             'status_pembayaran' => StatusPembayaran::BelumLunas,
         ]);
 
-        // Keluarga can mark Belum Lunas -> Lunas
-        $this->actingAs($keluarga)
+        // Admin can mark Belum Lunas -> Lunas
+        $this->actingAs($admin)
             ->patch(route('penjualan.status', $transaksi), ['status_pembayaran' => StatusPembayaran::Lunas->value])
             ->assertRedirect();
         $this->assertSame(StatusPembayaran::Lunas, $transaksi->fresh()->status_pembayaran);
 
-        // Keluarga cannot revert Lunas -> Belum Lunas
-        $this->actingAs($keluarga)
+        // Admin cannot revert Lunas -> Belum Lunas
+        $this->actingAs($admin)
             ->patch(route('penjualan.status', $transaksi), ['status_pembayaran' => StatusPembayaran::BelumLunas->value])
             ->assertForbidden();
         $this->assertSame(StatusPembayaran::Lunas, $transaksi->fresh()->status_pembayaran);
 
-        // Pemilik can revert Lunas -> Belum Lunas
-        $this->actingAs($pemilik)
+        // Superadmin can revert Lunas -> Belum Lunas
+        $this->actingAs($superadmin)
             ->patch(route('penjualan.status', $transaksi), ['status_pembayaran' => StatusPembayaran::BelumLunas->value])
             ->assertRedirect();
         $this->assertSame(StatusPembayaran::BelumLunas, $transaksi->fresh()->status_pembayaran);
         $this->assertNull($transaksi->fresh()->tanggal_lunas);
     }
 
-    public function test_borongan_payment_lunas_sets_tanggal_lunas_and_only_pemilik_can_revert(): void
+    public function test_borongan_payment_lunas_sets_tanggal_lunas_and_only_superadmin_can_revert(): void
     {
-        $keluarga = User::factory()->keluarga()->create();
-        $pemilik = User::factory()->pemilik()->create();
+        $admin = User::factory()->admin()->create();
+        $superadmin = User::factory()->superadmin()->create();
         $borongan = PesananBorongan::factory()->create([
             'status_pembayaran' => StatusPembayaran::BelumLunas,
             'tanggal_lunas' => null,
         ]);
 
-        // Keluarga can mark Belum Lunas -> Lunas (including catching up a past payment date)
+        // Admin can mark Belum Lunas -> Lunas (including catching up a past payment date)
         $yesterday = now()->subDay()->toDateString();
-        $this->actingAs($keluarga)
+        $this->actingAs($admin)
             ->patch(route('borongan.payment', $borongan), [
                 'status_pembayaran' => StatusPembayaran::Lunas->value,
                 'tanggal_lunas' => $yesterday,
@@ -196,14 +196,14 @@ class PenjualanAndBoronganTest extends TestCase
         $this->assertSame(StatusPembayaran::Lunas, $borongan->status_pembayaran);
         $this->assertSame($yesterday, $borongan->tanggal_lunas?->toDateString());
 
-        // Keluarga cannot revert Lunas -> Belum Lunas
-        $this->actingAs($keluarga)
+        // Admin cannot revert Lunas -> Belum Lunas
+        $this->actingAs($admin)
             ->patch(route('borongan.payment', $borongan), ['status_pembayaran' => StatusPembayaran::BelumLunas->value])
             ->assertForbidden();
         $this->assertSame(StatusPembayaran::Lunas, $borongan->fresh()->status_pembayaran);
 
-        // Pemilik can revert Lunas -> Belum Lunas
-        $this->actingAs($pemilik)
+        // Superadmin can revert Lunas -> Belum Lunas
+        $this->actingAs($superadmin)
             ->patch(route('borongan.payment', $borongan), ['status_pembayaran' => StatusPembayaran::BelumLunas->value])
             ->assertRedirect();
         $this->assertSame(StatusPembayaran::BelumLunas, $borongan->fresh()->status_pembayaran);
@@ -212,7 +212,7 @@ class PenjualanAndBoronganTest extends TestCase
 
     public function test_borongan_rejects_past_tanggal_mulai_and_future_tanggal_lunas(): void
     {
-        $user = User::factory()->keluarga()->create();
+        $user = User::factory()->admin()->create();
         $pelanggan = Pelanggan::factory()->create();
         $material = Material::factory()->create(['stok_sisa' => 10]);
 
@@ -230,5 +230,88 @@ class PenjualanAndBoronganTest extends TestCase
                 ['material_id' => $material->id, 'jumlah_material' => 2],
             ],
         ])->assertSessionHasErrors(['tanggal_mulai', 'tanggal_lunas']);
+    }
+
+    public function test_duplicate_material_lines_are_rejected_in_pos_and_borongan(): void
+    {
+        $user = User::factory()->admin()->create();
+        $pelanggan = Pelanggan::factory()->create();
+        $material = Material::factory()->create(['stok_sisa' => 20]);
+
+        $this->actingAs($user)->post(route('penjualan.store'), [
+            'metode_bayar' => MetodeBayar::Tunai->value,
+            'status_pembayaran' => StatusPembayaran::Lunas->value,
+            'items' => [
+                ['material_id' => $material->id, 'jumlah' => 2],
+                ['material_id' => $material->id, 'jumlah' => 3],
+            ],
+        ])->assertSessionHasErrors('items.1.material_id');
+
+        $this->actingAs($user)->post(route('borongan.store'), [
+            'pelanggan_id' => $pelanggan->id,
+            'tanggal_mulai' => now()->addDays(3)->toDateString(),
+            'tanggal_target' => now()->addDays(6)->toDateString(),
+            'lokasi_proyek' => 'Jl. Contoh',
+            'biaya_jasa' => 200000,
+            'biaya_pengiriman' => 0,
+            'metode_bayar' => MetodeBayar::Tunai->value,
+            'status_pembayaran' => StatusPembayaran::Lunas->value,
+            'items' => [
+                ['material_id' => $material->id, 'jumlah_material' => 2],
+                ['material_id' => $material->id, 'jumlah_material' => 3],
+            ],
+        ])->assertSessionHasErrors('items.1.material_id');
+
+        $this->assertSame(20, $material->fresh()->stok_sisa);
+    }
+
+    public function test_borongan_lunas_without_tanggal_lunas_defaults_to_today_and_superadmin_can_cancel_orders(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $superadmin = User::factory()->superadmin()->create();
+        $pelanggan = Pelanggan::factory()->create();
+        $material = Material::factory()->create(['stok_sisa' => 20]);
+
+        $this->actingAs($admin)->post(route('penjualan.store'), [
+            'metode_bayar' => MetodeBayar::Tunai->value,
+            'status_pembayaran' => StatusPembayaran::Lunas->value,
+            'items' => [['material_id' => $material->id, 'jumlah' => 4]],
+        ])->assertRedirect();
+
+        $transaksi = TransaksiPenjualan::firstOrFail();
+        $this->assertSame(16, $material->fresh()->stok_sisa);
+
+        // Admin cannot cancel POS
+        $this->actingAs($admin)->patch(route('penjualan.cancel', $transaksi))->assertForbidden();
+
+        // Superadmin cancels POS -> stock restored, record kept as Dibatalkan
+        $this->actingAs($superadmin)->patch(route('penjualan.cancel', $transaksi))->assertRedirect();
+        $this->assertSame(StatusPembayaran::Dibatalkan, $transaksi->fresh()->status_pembayaran);
+        $this->assertNull($transaksi->fresh()->tanggal_lunas);
+        $this->assertSame(20, $material->fresh()->stok_sisa);
+
+        // Borongan Lunas with future tanggal_mulai defaults tanggal_lunas to today
+        $this->actingAs($admin)->post(route('borongan.store'), [
+            'pelanggan_id' => $pelanggan->id,
+            'tanggal_mulai' => now()->addDays(4)->toDateString(),
+            'tanggal_target' => now()->addDays(8)->toDateString(),
+            'lokasi_proyek' => 'Jl. Masa Depan',
+            'biaya_jasa' => 500000,
+            'biaya_pengiriman' => 0,
+            'metode_bayar' => MetodeBayar::Transfer->value,
+            'status_pembayaran' => StatusPembayaran::Lunas->value,
+            'items' => [['material_id' => $material->id, 'jumlah_material' => 5]],
+        ])->assertRedirect();
+
+        $borongan = PesananBorongan::firstOrFail();
+        $this->assertSame(now()->toDateString(), $borongan->tanggal_lunas?->toDateString());
+        $this->assertSame(15, $material->fresh()->stok_sisa);
+
+        // Admin cannot cancel Borongan, Superadmin can
+        $this->actingAs($admin)->patch(route('borongan.cancel', $borongan))->assertForbidden();
+        $this->actingAs($superadmin)->patch(route('borongan.cancel', $borongan))->assertRedirect();
+        $this->assertSame(StatusProyek::Dibatalkan, $borongan->fresh()->status_proyek);
+        $this->assertSame(StatusPembayaran::Dibatalkan, $borongan->fresh()->status_pembayaran);
+        $this->assertSame(20, $material->fresh()->stok_sisa);
     }
 }

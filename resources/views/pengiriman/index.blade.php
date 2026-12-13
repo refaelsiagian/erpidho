@@ -68,6 +68,22 @@
                                                 Mulai Kirim
                                             </button>
                                         </form>
+                                        @if (auth()->user()->isSuperadmin())
+                                            <form
+                                                method="POST"
+                                                action="{{ route('pengiriman.cancel', $j) }}"
+                                                data-confirm="Batalkan jadwal pengiriman {{ $j->kode_jadwal }}? Entri tetap disimpan dengan status Dibatalkan."
+                                                data-confirm-title="Batalkan Jadwal Pengiriman"
+                                                data-confirm-button="Ya, Batalkan"
+                                                data-confirm-variant="danger"
+                                            >
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit" class="rounded-lg bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 text-xs font-semibold cursor-pointer">
+                                                    Batalkan
+                                                </button>
+                                            </form>
+                                        @endif
                                     </div>
                                 @elseif ($j->status_pengiriman === \App\Enums\StatusPengiriman::Dikirim)
                                     <div class="flex flex-wrap items-center gap-2">
@@ -87,7 +103,25 @@
                                                 Tandai Selesai
                                             </button>
                                         </form>
+                                        @if (auth()->user()->isSuperadmin())
+                                            <form
+                                                method="POST"
+                                                action="{{ route('pengiriman.cancel', $j) }}"
+                                                data-confirm="Batalkan jadwal pengiriman {{ $j->kode_jadwal }}? Entri tetap disimpan dengan status Dibatalkan."
+                                                data-confirm-title="Batalkan Jadwal Pengiriman"
+                                                data-confirm-button="Ya, Batalkan"
+                                                data-confirm-variant="danger"
+                                            >
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit" class="rounded-lg bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 text-xs font-semibold cursor-pointer">
+                                                    Batalkan
+                                                </button>
+                                            </form>
+                                        @endif
                                     </div>
+                                @elseif ($j->status_pengiriman === \App\Enums\StatusPengiriman::Dibatalkan)
+                                    <x-badge color="rose">Dibatalkan (Terkunci)</x-badge>
                                 @else
                                     <x-badge color="emerald">Selesai (Terkunci)</x-badge>
                                 @endif

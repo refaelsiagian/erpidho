@@ -84,7 +84,7 @@
             </div>
 
             @php
-                $isPemilik = auth()->user()?->isPemilik() ?? false;
+                $isSuperadmin = auth()->user()?->isSuperadmin() ?? false;
                 $stokKritisCount = \App\Models\Material::query()->stokKritis()->count();
             @endphp
 
@@ -126,7 +126,7 @@
                         <a href="{{ route('pelanggans.index') }}" class="flex items-center justify-between px-3 py-2.5 rounded-lg transition {{ request()->routeIs('pelanggans.*') ? 'bg-amber-500 text-slate-950 font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                             <span>Pelanggan</span>
                         </a>
-                        @if ($isPemilik)
+                        @if ($isSuperadmin)
                             <a href="{{ route('tukangs.index') }}" class="flex items-center justify-between px-3 py-2.5 rounded-lg transition {{ request()->routeIs('tukangs.*') ? 'bg-amber-500 text-slate-950 font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                 <span>Karyawan Tukang</span>
                             </a>
@@ -140,9 +140,9 @@
                     </div>
                 </div>
 
-                @if ($isPemilik)
+                @if ($isSuperadmin)
                     <div>
-                        <p class="px-3 mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Khusus Pemilik</p>
+                        <p class="px-3 mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Khusus Superadmin</p>
                         <div class="space-y-1">
                             <a href="{{ route('penggajian.index') }}" class="flex items-center justify-between px-3 py-2.5 rounded-lg transition {{ request()->routeIs('penggajian.*') ? 'bg-amber-500 text-slate-950 font-semibold' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                                 <span>Verifikasi &amp; Gaji Tukang</span>

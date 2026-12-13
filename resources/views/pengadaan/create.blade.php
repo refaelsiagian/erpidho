@@ -10,7 +10,7 @@
             'material_id' => $m->id,
             'jumlah_pesan' => max(10, $m->batas_minimum * 2),
             'harga_beli_satuan' => $m->harga_beli,
-        ])->values()
+        ])->values()->all()
         : [['material_id' => '', 'jumlah_pesan' => 10, 'harga_beli_satuan' => 0]];
 @endphp
 

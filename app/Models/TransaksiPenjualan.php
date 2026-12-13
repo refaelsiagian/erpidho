@@ -68,8 +68,13 @@ class TransaksiPenjualan extends Model
         return $this->hasMany(DetailPenjualan::class);
     }
 
+    public function jadwalPengirimen(): HasMany
+    {
+        return $this->hasMany(JadwalPengiriman::class);
+    }
+
     public function jadwalPengiriman(): HasOne
     {
-        return $this->hasOne(JadwalPengiriman::class);
+        return $this->hasOne(JadwalPengiriman::class)->latestOfMany();
     }
 }

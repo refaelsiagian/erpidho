@@ -26,6 +26,7 @@ class PenggajianTukangController extends Controller
 
         $borongans = PesananBorongan::query()
             ->with(['pelanggan', 'penggajianTukangs.karyawanTukang'])
+            ->where('status_proyek', StatusProyek::Selesai)
             ->latest('id')
             ->get();
 
@@ -61,20 +62,33 @@ class PenggajianTukangController extends Controller
             'pesanan_borongan_id' => ['required', 'integer', 'exists:pesanan_borongans,id'],
             'tanggal_diproses' => ['required', 'date', 'before_or_equal:today'],
             'assignments' => ['required', 'array', 'min:1'],
-            'assignments.*.karyawan_tukang_id' => ['required', 'integer', 'distinct', 'exists:karyawan_tukangs,id'],
+            'assignments.*.karyawan_tukang_id' => [
+                'required',
+                'integer',
+                'distinct',
+                Rule::exists('karyawan_tukangs', 'id')->where('status_karyawan', StatusKaryawan::Aktif->value),
+            ],
             'assignments.*.total_gaji' => ['required', 'integer', 'min:0'],
             'assignments.*.status_bayar' => ['required', Rule::enum(StatusBayarGaji::class)],
-            'assignments.*.tanggal_dibayar' => ['nullable', 'date', 'before_or_equal:today'],
+            'assignments.*.tanggal_dibayar' => ['nullable', 'date', 'after_or_equal:tanggal_diproses', 'before_or_equal:today'],
             'assignments.*.catatan' => ['nullable', 'string', 'max:1000'],
         ], [
             'tanggal_diproses.before_or_equal' => 'Tanggal diproses tidak boleh melebihi hari ini.',
             'assignments.required' => 'Pilih minimal satu karyawan tukang untuk diproses gajinya.',
             'assignments.*.karyawan_tukang_id.distinct' => 'Karyawan tukang tidak boleh dipilih ganda dalam satu pengajuan.',
+            'assignments.*.karyawan_tukang_id.exists' => 'Karyawan tukang yang dipilih tidak ditemukan atau berstatus Nonaktif.',
+            'assignments.*.tanggal_dibayar.after_or_equal' => 'Tanggal dibayar tidak boleh lebih awal dari tanggal diproses.',
             'assignments.*.tanggal_dibayar.before_or_equal' => 'Tanggal dibayar tidak boleh melebihi hari ini.',
         ]);
 
         $borongan = DB::transaction(function () use ($validated): PesananBorongan {
             $borongan = PesananBorongan::lockForUpdate()->findOrFail($validated['pesanan_borongan_id']);
+
+            if ($borongan->status_proyek !== StatusProyek::Selesai) {
+                throw ValidationException::withMessages([
+                    'pesanan_borongan_id' => "Proyek {$borongan->kode_borongan} belum berstatus Selesai sehingga belum dapat diproses gajinya.",
+                ]);
+            }
 
             $tukangIds = array_map(fn (array $row): int => (int) $row['karyawan_tukang_id'], $validated['assignments']);
             $existingAssignment = PenggajianTukang::query()
@@ -87,10 +101,6 @@ class PenggajianTukangController extends Controller
                 throw ValidationException::withMessages([
                     'assignments' => "Tukang {$existingAssignment->karyawanTukang->nama_tukang} sudah memiliki slip gaji untuk proyek {$borongan->kode_borongan}.",
                 ]);
-            }
-
-            if ($borongan->status_proyek !== StatusProyek::Selesai) {
-                $borongan->update(['status_proyek' => StatusProyek::Selesai]);
             }
 
             foreach ($validated['assignments'] as $row) {
@@ -116,7 +126,28 @@ class PenggajianTukangController extends Controller
 
         return redirect()
             ->route('penggajian.index')
-            ->with('success', "Proyek {$borongan->kode_borongan} terverifikasi Selesai dan gaji tukang berhasil diproses.");
+            ->with('success', "Gaji tukang untuk proyek {$borongan->kode_borongan} berhasil diproses.");
+    }
+
+    public function update(Request $request, PenggajianTukang $penggajian): RedirectResponse
+    {
+        if ($penggajian->isDibayar()) {
+            return back()->withErrors([
+                'total_gaji' => "Gaji {$penggajian->kode_gaji} sudah berstatus Dibayar dan terkunci sehingga nominal tidak dapat diubah.",
+            ]);
+        }
+
+        $validated = $request->validate([
+            'total_gaji' => ['required', 'integer', 'min:0'],
+            'catatan' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $penggajian->update([
+            'total_gaji' => (int) $validated['total_gaji'],
+            'catatan' => isset($validated['catatan']) && trim((string) $validated['catatan']) !== '' ? trim((string) $validated['catatan']) : null,
+        ]);
+
+        return back()->with('success', "Nominal gaji {$penggajian->kode_gaji} berhasil diperbarui.");
     }
 
     public function updateStatus(Request $request, PenggajianTukang $penggajian): RedirectResponse
@@ -129,9 +160,15 @@ class PenggajianTukangController extends Controller
 
         $validated = $request->validate([
             'status_bayar' => ['required', Rule::in([StatusBayarGaji::Dibayar->value])],
-            'tanggal_dibayar' => ['nullable', 'date', 'before_or_equal:today'],
+            'tanggal_dibayar' => [
+                'nullable',
+                'date',
+                'after_or_equal:'.$penggajian->tanggal_diproses->toDateString(),
+                'before_or_equal:today',
+            ],
         ], [
             'status_bayar.in' => 'Status hanya dapat diubah menjadi Dibayar.',
+            'tanggal_dibayar.after_or_equal' => 'Tanggal dibayar tidak boleh lebih awal dari tanggal diproses.',
             'tanggal_dibayar.before_or_equal' => 'Tanggal dibayar tidak boleh melebihi hari ini.',
         ]);
 

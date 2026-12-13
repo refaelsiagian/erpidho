@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\StatusPembayaran;
 use App\Enums\StatusPengiriman;
+use App\Enums\StatusProyek;
 use App\Models\JadwalPengiriman;
 use App\Models\PesananBorongan;
 use App\Models\TransaksiPenjualan;
@@ -10,6 +12,7 @@ use App\Support\CodeGenerator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -40,13 +43,15 @@ class JadwalPengirimanController extends Controller
         $transaksis = TransaksiPenjualan::query()
             ->with('pelanggan')
             ->where('perlu_pengiriman', true)
-            ->whereDoesntHave('jadwalPengiriman')
+            ->where('status_pembayaran', '!=', StatusPembayaran::Dibatalkan)
+            ->whereDoesntHave('jadwalPengirimen', fn ($query) => $query->where('status_pengiriman', '!=', StatusPengiriman::Dibatalkan))
             ->latest('tanggal')
             ->get();
 
         $borongans = PesananBorongan::query()
             ->with('pelanggan')
-            ->whereDoesntHave('jadwalPengiriman')
+            ->whereIn('status_proyek', [StatusProyek::Menunggu, StatusProyek::Berjalan])
+            ->whereDoesntHave('jadwalPengirimen', fn ($query) => $query->where('status_pengiriman', '!=', StatusPengiriman::Dibatalkan))
             ->latest('id')
             ->get();
 
@@ -83,14 +88,19 @@ class JadwalPengirimanController extends Controller
 
         if ($transaksiId !== null) {
             $transaksi = TransaksiPenjualan::findOrFail($transaksiId);
+            if ($transaksi->status_pembayaran === StatusPembayaran::Dibatalkan) {
+                return back()->withInput()->withErrors([
+                    'referensi_id' => "Transaksi {$transaksi->kode_transaksi} sudah dibatalkan dan tidak dapat dijadwalkan.",
+                ]);
+            }
             if (! $transaksi->perlu_pengiriman) {
                 return back()->withInput()->withErrors([
                     'referensi_id' => "Transaksi {$transaksi->kode_transaksi} tidak memilih opsi pengiriman.",
                 ]);
             }
-            if ($transaksi->jadwalPengiriman()->exists()) {
+            if ($transaksi->jadwalPengirimen()->where('status_pengiriman', '!=', StatusPengiriman::Dibatalkan)->exists()) {
                 return back()->withInput()->withErrors([
-                    'referensi_id' => "Transaksi {$transaksi->kode_transaksi} sudah memiliki jadwal pengiriman.",
+                    'referensi_id' => "Transaksi {$transaksi->kode_transaksi} sudah memiliki jadwal pengiriman aktif.",
                 ]);
             }
             $biayaPengiriman = $transaksi->biaya_pengiriman;
@@ -98,9 +108,14 @@ class JadwalPengirimanController extends Controller
 
         if ($boronganId !== null) {
             $borongan = PesananBorongan::findOrFail($boronganId);
-            if ($borongan->jadwalPengiriman()->exists()) {
+            if (in_array($borongan->status_proyek, [StatusProyek::Selesai, StatusProyek::Dibatalkan], true)) {
                 return back()->withInput()->withErrors([
-                    'referensi_id' => "Pesanan {$borongan->kode_borongan} sudah memiliki jadwal pengiriman.",
+                    'referensi_id' => "Pesanan {$borongan->kode_borongan} sudah berstatus {$borongan->status_proyek->value} dan tidak dapat dijadwalkan.",
+                ]);
+            }
+            if ($borongan->jadwalPengirimen()->where('status_pengiriman', '!=', StatusPengiriman::Dibatalkan)->exists()) {
+                return back()->withInput()->withErrors([
+                    'referensi_id' => "Pesanan {$borongan->kode_borongan} sudah memiliki jadwal pengiriman aktif.",
                 ]);
             }
             $biayaPengiriman = $borongan->biaya_pengiriman;
@@ -130,7 +145,7 @@ class JadwalPengirimanController extends Controller
                 'jam_kirim' => $validated['jam_kirim'],
                 'biaya_pengiriman' => $biayaPengiriman,
                 'status_pengiriman' => StatusPengiriman::Terjadwal,
-                'catatan_bentrok' => $conflictResult['warning'],
+                'catatan_bentrok' => $conflictResult['note'] !== null ? Str::limit($conflictResult['note'], 255, '') : null,
             ]);
         });
 
@@ -141,14 +156,14 @@ class JadwalPengirimanController extends Controller
 
     public function updateStatus(Request $request, JadwalPengiriman $pengiriman): RedirectResponse
     {
-        if ($pengiriman->status_pengiriman === StatusPengiriman::Selesai) {
+        if (in_array($pengiriman->status_pengiriman, [StatusPengiriman::Selesai, StatusPengiriman::Dibatalkan], true)) {
             return back()->withErrors([
-                'status_pengiriman' => "Pengiriman {$pengiriman->kode_jadwal} sudah Selesai dan terkunci.",
+                'status_pengiriman' => "Pengiriman {$pengiriman->kode_jadwal} sudah {$pengiriman->status_pengiriman->value} dan terkunci.",
             ]);
         }
 
         $validated = $request->validate([
-            'status_pengiriman' => ['required', Rule::enum(StatusPengiriman::class)],
+            'status_pengiriman' => ['required', Rule::in([StatusPengiriman::Terjadwal->value, StatusPengiriman::Dikirim->value, StatusPengiriman::Selesai->value])],
         ]);
 
         $newStatus = StatusPengiriman::from($validated['status_pengiriman']);
@@ -156,7 +171,7 @@ class JadwalPengirimanController extends Controller
         $expectedNext = match ($pengiriman->status_pengiriman) {
             StatusPengiriman::Terjadwal => StatusPengiriman::Dikirim,
             StatusPengiriman::Dikirim => StatusPengiriman::Selesai,
-            StatusPengiriman::Selesai => null,
+            StatusPengiriman::Selesai, StatusPengiriman::Dibatalkan => null,
         };
 
         if ($newStatus !== $expectedNext) {
@@ -170,17 +185,30 @@ class JadwalPengirimanController extends Controller
         return back()->with('success', "Status pengiriman {$pengiriman->kode_jadwal} diperbarui menjadi {$newStatus->value}.");
     }
 
+    public function cancel(JadwalPengiriman $pengiriman): RedirectResponse
+    {
+        if (in_array($pengiriman->status_pengiriman, [StatusPengiriman::Selesai, StatusPengiriman::Dibatalkan], true)) {
+            return back()->withErrors([
+                'status_pengiriman' => "Pengiriman {$pengiriman->kode_jadwal} sudah {$pengiriman->status_pengiriman->value} dan tidak dapat dibatalkan.",
+            ]);
+        }
+
+        $pengiriman->update(['status_pengiriman' => StatusPengiriman::Dibatalkan]);
+
+        return back()->with('success', "Jadwal pengiriman {$pengiriman->kode_jadwal} berhasil dibatalkan.");
+    }
+
     /**
      * Check exact-time conflict (hard block) and +/- 60-minute buffer conflict (warning).
      *
-     * @return array{blocked: ?string, warning: ?string}
+     * @return array{blocked: ?string, warning: ?string, note: ?string}
      */
     private function checkScheduleConflict(string $tanggalKirim, string $jamKirim): array
     {
         $existingSchedules = JadwalPengiriman::query()
             ->with(['transaksiPenjualan', 'pesananBorongan'])
             ->whereDate('tanggal_kirim', $tanggalKirim)
-            ->where('status_pengiriman', '!=', StatusPengiriman::Selesai->value)
+            ->whereNotIn('status_pengiriman', [StatusPengiriman::Selesai->value, StatusPengiriman::Dibatalkan->value])
             ->get();
 
         $targetMinutes = $this->timeToMinutes($jamKirim);
@@ -195,6 +223,7 @@ class JadwalPengirimanController extends Controller
                 return [
                     'blocked' => "Jadwal diblokir: bentrok tepat waktu pada {$existing->tanggal_kirim->format('d M Y')} pukul {$existing->jam_kirim} dengan {$existing->kode_jadwal} ({$refCode} - {$existing->alamat_pengiriman}).",
                     'warning' => null,
+                    'note' => null,
                 ];
             }
 
@@ -204,13 +233,16 @@ class JadwalPengirimanController extends Controller
         }
 
         if ($bufferNotes !== []) {
+            $summary = implode('; ', $bufferNotes);
+
             return [
                 'blocked' => null,
-                'warning' => 'Peringatan selisih waktu <= 1 jam dengan jadwal lain: '.implode('; ', $bufferNotes).'. Centang konfirmasi di bawah jika tetap ingin menjadwalkan.',
+                'warning' => "Peringatan selisih waktu <= 1 jam dengan jadwal lain: {$summary}. Centang konfirmasi di bawah jika tetap ingin menjadwalkan.",
+                'note' => "Selisih <= 1 jam dengan: {$summary}",
             ];
         }
 
-        return ['blocked' => null, 'warning' => null];
+        return ['blocked' => null, 'warning' => null, 'note' => null];
     }
 
     private function timeToMinutes(string $time): int

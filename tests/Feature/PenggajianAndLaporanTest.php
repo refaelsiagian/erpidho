@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\StatusBayarGaji;
+use App\Enums\StatusKaryawan;
 use App\Enums\StatusPenerimaan;
 use App\Enums\StatusProyek;
 use App\Models\KaryawanTukang;
@@ -19,17 +20,17 @@ class PenggajianAndLaporanTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_pemilik_can_verify_project_assign_tukang_manually_with_catatan_and_download_slip(): void
+    public function test_superadmin_can_assign_tukang_for_selesai_borongan_with_catatan_and_download_slip(): void
     {
-        $pemilik = User::factory()->pemilik()->create();
-        $borongan = PesananBorongan::factory()->create(['status_proyek' => StatusProyek::Berjalan]);
+        $superadmin = User::factory()->superadmin()->create();
+        $borongan = PesananBorongan::factory()->create(['status_proyek' => StatusProyek::Selesai]);
         $tukangA = KaryawanTukang::factory()->create();
         $tukangB = KaryawanTukang::factory()->create();
 
         $tanggalDiproses = now()->subDays(2)->toDateString();
         $tanggalDibayar = now()->subDay()->toDateString();
 
-        $response = $this->actingAs($pemilik)->post(route('penggajian.store'), [
+        $response = $this->actingAs($superadmin)->post(route('penggajian.store'), [
             'pesanan_borongan_id' => $borongan->id,
             'tanggal_diproses' => $tanggalDiproses,
             'assignments' => [
@@ -50,7 +51,6 @@ class PenggajianAndLaporanTest extends TestCase
         ]);
 
         $response->assertRedirect(route('penggajian.index'));
-        $this->assertSame(StatusProyek::Selesai, $borongan->fresh()->status_proyek);
         $this->assertDatabaseCount('penggajian_tukangs', 2);
 
         $gajiA = PenggajianTukang::where('karyawan_tukang_id', $tukangA->id)->firstOrFail();
@@ -60,22 +60,41 @@ class PenggajianAndLaporanTest extends TestCase
         $this->assertSame($tanggalDibayar, $gajiA->tanggal_dibayar?->toDateString());
         $this->assertNull($gajiB->tanggal_dibayar);
 
-        $pdfResponse = $this->actingAs($pemilik)->get(route('penggajian.pdf', $gajiA));
+        $pdfResponse = $this->actingAs($superadmin)->get(route('penggajian.pdf', $gajiA));
         $pdfResponse->assertOk();
         $pdfResponse->assertHeader('content-type', 'application/pdf');
     }
 
     public function test_marking_payroll_paid_sets_tanggal_dibayar_and_locks_status(): void
     {
-        $pemilik = User::factory()->pemilik()->create();
+        $superadmin = User::factory()->superadmin()->create();
         $gaji = PenggajianTukang::factory()->create([
+            'tanggal_diproses' => now()->subDays(3)->toDateString(),
             'status_bayar' => StatusBayarGaji::BelumDibayar,
             'tanggal_dibayar' => null,
         ]);
 
+        // Rejects tanggal_dibayar earlier than tanggal_diproses
+        $this->actingAs($superadmin)
+            ->patch(route('penggajian.status', $gaji), [
+                'status_bayar' => StatusBayarGaji::Dibayar->value,
+                'tanggal_dibayar' => now()->subDays(4)->toDateString(),
+            ])
+            ->assertSessionHasErrors('tanggal_dibayar');
+
+        // Can edit nominal & catatan while Belum Dibayar
+        $this->actingAs($superadmin)
+            ->patch(route('penggajian.update', $gaji), [
+                'total_gaji' => 775000,
+                'catatan' => 'Koreksi lembur',
+            ])
+            ->assertRedirect();
+        $this->assertSame(775000, $gaji->fresh()->total_gaji);
+        $this->assertSame('Koreksi lembur', $gaji->fresh()->catatan);
+
         // Marking Belum Dibayar -> Dibayar succeeds (past date allowed if owner forgot to record earlier)
         $yesterday = now()->subDay()->toDateString();
-        $this->actingAs($pemilik)
+        $this->actingAs($superadmin)
             ->patch(route('penggajian.status', $gaji), [
                 'status_bayar' => StatusBayarGaji::Dibayar->value,
                 'tanggal_dibayar' => $yesterday,
@@ -86,19 +105,26 @@ class PenggajianAndLaporanTest extends TestCase
         $this->assertSame(StatusBayarGaji::Dibayar, $gaji->status_bayar);
         $this->assertSame($yesterday, $gaji->tanggal_dibayar?->toDateString());
 
-        // Attempting to revert Dibayar -> Belum Dibayar is blocked
-        $this->actingAs($pemilik)
+        // Attempting to revert Dibayar -> Belum Dibayar or edit nominal is blocked
+        $this->actingAs($superadmin)
             ->patch(route('penggajian.status', $gaji), [
                 'status_bayar' => StatusBayarGaji::BelumDibayar->value,
             ])
             ->assertSessionHasErrors('status_bayar');
 
+        $this->actingAs($superadmin)
+            ->patch(route('penggajian.update', $gaji), [
+                'total_gaji' => 100000,
+            ])
+            ->assertSessionHasErrors('total_gaji');
+
         $this->assertSame(StatusBayarGaji::Dibayar, $gaji->fresh()->status_bayar);
+        $this->assertSame(775000, $gaji->fresh()->total_gaji);
     }
 
     public function test_report_only_counts_paid_payroll_within_tanggal_dibayar_range(): void
     {
-        $pemilik = User::factory()->pemilik()->create();
+        $superadmin = User::factory()->superadmin()->create();
         Material::factory()->stokKritis()->create(['nama_barang' => 'Gipsum Kritis Test']);
 
         // Paid sales & borongan inside period (counted in Pemasukan Lunas)
@@ -164,7 +190,7 @@ class PenggajianAndLaporanTest extends TestCase
             'total_pengadaan' => 400000,
         ]);
 
-        $response = $this->actingAs($pemilik)->get(route('laporan.index', [
+        $response = $this->actingAs($superadmin)->get(route('laporan.index', [
             'dari' => '2026-12-01',
             'sampai' => '2026-12-10',
         ]));
@@ -177,8 +203,10 @@ class PenggajianAndLaporanTest extends TestCase
         $response->assertSee('Total dipesan (semua): Rp 400.000');
         $response->assertSee('Rp 700.000');
         $response->assertSee('Belum dibayar: Rp 500.000');
+        $response->assertSee('Rekap Pengadaan Bahan Diterima');
+        $response->assertSee('Rekap Penggajian Tukang Dibayar');
 
-        $pdfResponse = $this->actingAs($pemilik)->get(route('laporan.pdf', [
+        $pdfResponse = $this->actingAs($superadmin)->get(route('laporan.pdf', [
             'dari' => '2026-12-01',
             'sampai' => '2026-12-10',
         ]));
@@ -188,12 +216,12 @@ class PenggajianAndLaporanTest extends TestCase
 
     public function test_duplicate_tukang_on_same_borongan_payroll_is_rejected(): void
     {
-        $pemilik = User::factory()->pemilik()->create();
-        $borongan = PesananBorongan::factory()->create();
+        $superadmin = User::factory()->superadmin()->create();
+        $borongan = PesananBorongan::factory()->create(['status_proyek' => StatusProyek::Selesai]);
         $tukang = KaryawanTukang::factory()->create();
 
         // Duplicate tukang in same submission
-        $this->actingAs($pemilik)->post(route('penggajian.store'), [
+        $this->actingAs($superadmin)->post(route('penggajian.store'), [
             'pesanan_borongan_id' => $borongan->id,
             'tanggal_diproses' => now()->toDateString(),
             'assignments' => [
@@ -213,7 +241,7 @@ class PenggajianAndLaporanTest extends TestCase
         // Re-assigning an already recorded tukang for the same borongan
         PenggajianTukang::factory()->for($borongan)->for($tukang)->create();
 
-        $this->actingAs($pemilik)->post(route('penggajian.store'), [
+        $this->actingAs($superadmin)->post(route('penggajian.store'), [
             'pesanan_borongan_id' => $borongan->id,
             'tanggal_diproses' => now()->toDateString(),
             'assignments' => [
@@ -226,23 +254,53 @@ class PenggajianAndLaporanTest extends TestCase
         ])->assertSessionHasErrors('assignments');
     }
 
-    public function test_payroll_rejects_future_tanggal_diproses_and_future_tanggal_dibayar(): void
+    public function test_payroll_rejects_future_dates_non_selesai_borongan_inactive_tukang_and_early_payment_date(): void
     {
-        $pemilik = User::factory()->pemilik()->create();
-        $borongan = PesananBorongan::factory()->create();
-        $tukang = KaryawanTukang::factory()->create();
+        $superadmin = User::factory()->superadmin()->create();
+        $boronganBerjalan = PesananBorongan::factory()->create(['status_proyek' => StatusProyek::Berjalan]);
+        $boronganSelesai = PesananBorongan::factory()->create(['status_proyek' => StatusProyek::Selesai]);
+        $tukangAktif = KaryawanTukang::factory()->create(['status_karyawan' => StatusKaryawan::Aktif]);
+        $tukangNonaktif = KaryawanTukang::factory()->create(['status_karyawan' => StatusKaryawan::Nonaktif]);
 
-        $this->actingAs($pemilik)->post(route('penggajian.store'), [
-            'pesanan_borongan_id' => $borongan->id,
+        // Future tanggal_diproses & tanggal_dibayar rejected
+        $this->actingAs($superadmin)->post(route('penggajian.store'), [
+            'pesanan_borongan_id' => $boronganSelesai->id,
             'tanggal_diproses' => now()->addDay()->toDateString(),
             'assignments' => [
                 [
-                    'karyawan_tukang_id' => $tukang->id,
+                    'karyawan_tukang_id' => $tukangAktif->id,
                     'total_gaji' => 500000,
                     'status_bayar' => StatusBayarGaji::Dibayar->value,
                     'tanggal_dibayar' => now()->addDays(2)->toDateString(),
                 ],
             ],
         ])->assertSessionHasErrors(['tanggal_diproses', 'assignments.0.tanggal_dibayar']);
+
+        // Non-Selesai borongan rejected
+        $this->actingAs($superadmin)->post(route('penggajian.store'), [
+            'pesanan_borongan_id' => $boronganBerjalan->id,
+            'tanggal_diproses' => now()->toDateString(),
+            'assignments' => [
+                [
+                    'karyawan_tukang_id' => $tukangAktif->id,
+                    'total_gaji' => 500000,
+                    'status_bayar' => StatusBayarGaji::BelumDibayar->value,
+                ],
+            ],
+        ])->assertSessionHasErrors('pesanan_borongan_id');
+
+        // Inactive tukang and tanggal_dibayar < tanggal_diproses rejected
+        $this->actingAs($superadmin)->post(route('penggajian.store'), [
+            'pesanan_borongan_id' => $boronganSelesai->id,
+            'tanggal_diproses' => now()->toDateString(),
+            'assignments' => [
+                [
+                    'karyawan_tukang_id' => $tukangNonaktif->id,
+                    'total_gaji' => 500000,
+                    'status_bayar' => StatusBayarGaji::Dibayar->value,
+                    'tanggal_dibayar' => now()->subDay()->toDateString(),
+                ],
+            ],
+        ])->assertSessionHasErrors(['assignments.0.karyawan_tukang_id', 'assignments.0.tanggal_dibayar']);
     }
 }

@@ -27,7 +27,7 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-    // Material index is readable by Pemilik & Keluarga; mutations are Pemilik-only below
+    // Material index is readable by Superadmin & Admin; mutations are Superadmin-only below
     Route::get('/materials', [MaterialController::class, 'index'])->name('materials.index');
 
     Route::resource('pelanggans', PelangganController::class)->except(['show']);
@@ -70,17 +70,23 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/{pengadaan}/pdf', [PengadaanController::class, 'pdf'])->name('pdf');
     });
 
-    // Pemilik-only routes: Master data sensitif, Verifikasi & Penggajian Tukang, Laporan
-    Route::middleware('role:Pemilik')->group(function (): void {
+    // Superadmin-only routes: Master data sensitif, Pembatalan, Verifikasi & Penggajian Tukang, Laporan
+    Route::middleware('role:Superadmin')->group(function (): void {
         Route::resource('materials', MaterialController::class)->except(['index', 'show']);
         Route::resource('tukangs', KaryawanTukangController::class)->except(['show']);
         Route::resource('suppliers', SupplierController::class)->except(['show']);
         Route::resource('pengguna', UserController::class)->except(['show']);
 
+        Route::patch('/penjualan/{penjualan}/cancel', [TransaksiPenjualanController::class, 'cancel'])->name('penjualan.cancel');
+        Route::patch('/borongan/{borongan}/cancel', [PesananBoronganController::class, 'cancel'])->name('borongan.cancel');
+        Route::patch('/pengiriman/{pengiriman}/cancel', [JadwalPengirimanController::class, 'cancel'])->name('pengiriman.cancel');
+        Route::patch('/pengadaan/{pengadaan}/cancel', [PengadaanController::class, 'cancel'])->name('pengadaan.cancel');
+
         // FR-04: Verifikasi Proyek & Penggajian Tukang
         Route::prefix('penggajian')->name('penggajian.')->group(function (): void {
             Route::get('/', [PenggajianTukangController::class, 'index'])->name('index');
             Route::post('/', [PenggajianTukangController::class, 'store'])->name('store');
+            Route::patch('/{penggajian}', [PenggajianTukangController::class, 'update'])->name('update');
             Route::patch('/{penggajian}/status', [PenggajianTukangController::class, 'updateStatus'])->name('status');
             Route::get('/{penggajian}/pdf', [PenggajianTukangController::class, 'pdf'])->name('pdf');
         });

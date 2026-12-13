@@ -1,7 +1,7 @@
 <x-app-layout :title="'Detail Pengadaan ' . $pengadaan->kode_pengadaan">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <a href="{{ route('pengadaan.index') }}" class="text-sm font-medium text-slate-600 hover:text-slate-900">← Kembali ke Daftar Pengadaan</a>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             @if ($pengadaan->status_penerimaan === \App\Enums\StatusPenerimaan::Dipesan)
                 <form
                     method="POST"
@@ -16,6 +16,22 @@
                         Konfirmasi Barang Diterima (+ Stok)
                     </button>
                 </form>
+                @if (auth()->user()->isSuperadmin())
+                    <form
+                        method="POST"
+                        action="{{ route('pengadaan.cancel', $pengadaan) }}"
+                        data-confirm="Batalkan pesanan pengadaan {{ $pengadaan->kode_pengadaan }}? Entri tetap disimpan dengan status Dibatalkan."
+                        data-confirm-title="Batalkan Pesanan Pengadaan"
+                        data-confirm-button="Ya, Batalkan"
+                        data-confirm-variant="danger"
+                    >
+                        @csrf
+                        @method('PATCH')
+                        <button type="submit" class="rounded-xl bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 text-sm font-semibold cursor-pointer">
+                            Batalkan Pengadaan
+                        </button>
+                    </form>
+                @endif
             @endif
             <a href="{{ route('pengadaan.pdf', $pengadaan) }}" class="rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-2 text-sm font-semibold">Unduh Daftar Pesanan PDF</a>
         </div>
@@ -34,7 +50,12 @@
                     @endif
                 </p>
             </div>
-            <x-badge :color="$pengadaan->status_penerimaan === \App\Enums\StatusPenerimaan::Diterima ? 'emerald' : 'amber'">
+            @php($pgdColor = match($pengadaan->status_penerimaan) {
+                \App\Enums\StatusPenerimaan::Diterima => 'emerald',
+                \App\Enums\StatusPenerimaan::Dibatalkan => 'rose',
+                default => 'amber',
+            })
+            <x-badge :color="$pgdColor">
                 {{ $pengadaan->status_penerimaan->value }}
             </x-badge>
         </div>
