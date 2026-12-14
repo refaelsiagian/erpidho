@@ -103,7 +103,7 @@ Untuk menjaga konsistensi antarbab pada dokumen ini, keterkaitan antara **Area F
 | Area Penjadwalan & Pengiriman (*Scheduling & Delivery*) | `FR-03` Mengelola Penjadwalan Pengiriman (`Proses 3.0`) | **Modul SCM** (`4.7`, bagian Jadwal Pengiriman) |
 | Area Penggajian Karyawan Tukang (*HR / Payroll*) | `FR-04` Mengelola Penggajian Tukang (`Proses 4.0`) | **Modul HRM** (`4.8`) |
 | Area Persediaan & Gudang + Area Pengadaan | `FR-05` Mengelola Pengadaan & Pemantauan Stok (`Proses 5.0`) | **Modul SCM** (`4.7`, bagian Material & Pengadaan) |
-| Area Keuangan & Pelaporan Operasional (*Finance*) | `FR-06` Mengelola Pelaporan Operasional (`Proses 6.0`) | Dashboard & Pelaporan Operasional (`4.1` & `4.9`) |
+| Area Keuangan & Pelaporan Operasional (*Finance*) | `FR-06` Mengelola Pelaporan Operasional (`Proses 6.0`) | **Dashboard & Pelaporan Operasional** (`4.1` & `4.5`) |
 
 ## 2.3 Identifikasi Persona
 
@@ -172,7 +172,7 @@ flowchart LR
     Sistem(["0. Sistem Informasi Enterprise ERPIDHO (Usaha Ridho Gipsum)"])
 
     Pengelola -->|"Data_Login, Data_Master, Data_Penjualan, Data_Borongan, dtStatus_Pembatalan_Order, Input_Jadwal_Kirim, dtStatus_Jadwal, Data_Gaji, dtKoreksi_Bayar_Gaji, Data_Pengadaan, dtStatus_Pengadaan, Aksi_Pembatalan, Filter_Periode_Laporan"| Sistem
-    Sistem -->|"Info_Login, Info_Data_Master, Info_Jadwal_Kirim, Rekap_Gaji_Tukang, Notif_Stok_Minimum, Laporan_Operasional"| Pengelola
+    Sistem -->|"Info_Login, Info_Data_Master, Info_Jadwal_Kirim, Rekap_Gaji_Tukang, Notif_Stok_Minimum, Peringatan_Margin_Negatif, Laporan_Operasional"| Pengelola
 
     Pelanggan -->|"Pesanan_Material, Pesanan_Borongan"| Sistem
     Sistem -->|"Nota_Penjualan, Nota_Borongan"| Pelanggan
@@ -189,7 +189,7 @@ flowchart LR
 *Seluruh nama aliran data pada DFD Level 0, DFD Level 1, dan DFD Level 2 Proses 1.0–6.0 terstandarisasi dan mengacu pada kamus data berikut.*
 
 1. **Aliran Data Autentikasi & Master Data (Proses 1.0):**
-   - `Data_Login` = `username + password`
+   - `Data_Login` = `username + password + (remember)`
    - `Info_Login` = `[ Notif_Login_Berhasil + id + kode_user + nama_lengkap + role | Notif_Login_Gagal ]`
    - `role` = `[ Superadmin | Admin ]`
    - `Data_Master` = `[ dtMaterial | dtPelanggan | dtTukang | dtSupplier | dtPengguna ]`
@@ -199,7 +199,7 @@ flowchart LR
    - `dtTukang` = `kode_tukang + nama_tukang + no_telepon + status_karyawan`
    - `dtSupplier` = `kode_supplier + nama_supplier + (no_telepon) + (alamat) + (keterangan)`
    - `dtPengguna` = `kode_user + nama_lengkap + username + password + role`
-   - `Info_Relasi_Master` = `jumlah_relasi_transaksi + jumlah_relasi_pengadaan + jumlah_relasi_gaji`
+   - `Info_Relasi_Master` = `[ pelanggan_id | material_id | karyawan_tukang_id | supplier_id | user_id ]` *(pengecekan keberadaan Foreign Key pada tabel transaksi, detail, penggajian, atau pengadaan sebelum hapus data master)*
 
 2. **Aliran Data Penjualan Langsung (POS) & Pesanan Borongan (Proses 2.0):**
    - `Pesanan_Material` = `(pelanggan_id | nama_pelanggan_baru + (no_telepon_baru) + (alamat_baru)) + { material_id + jumlah } + perlu_pengiriman + (biaya_pengiriman) + metode_bayar + status_pembayaran + (tanggal_lunas)`
@@ -211,20 +211,20 @@ flowchart LR
    - `dtDetail_Penjualan` = `transaksi_penjualan_id + material_id + jumlah + harga_satuan + subtotal`
    - `Data_Borongan` = `kode_borongan + pelanggan_id + user_id + tanggal_mulai + tanggal_target + lokasi_proyek + { material_id + jumlah_material + harga_satuan + subtotal_material } + biaya_jasa + biaya_pengiriman + total_biaya + metode_bayar + status_pembayaran + (tanggal_lunas) + status_proyek`
    - `dtDetail_Borongan` = `pesanan_borongan_id + material_id + jumlah_material + harga_satuan + subtotal_material`
-   - `dtMutasi_Stok` = `{ material_id + jumlah_mutasi + jenis_mutasi }` *(dengan `jenis_mutasi` = `[ Potong | Pulihkan ]`)*
+   - `dtMutasi_Stok` = `{ material_id + [ jumlah | jumlah_material ] + jenis_mutasi }` *(dengan `jenis_mutasi` = `[ Potong | Pulihkan ]`)*
    - `dtStok_Terbaru` = `material_id + stok_sisa`
-   - `dtStatus_Pembatalan_Order` = `[ transaksi_penjualan_id | pesanan_borongan_id ] + status_baru + (tanggal_lunas)`
+   - `dtStatus_Pembatalan_Order` = `[ transaksi_penjualan_id + status_pembayaran + (tanggal_lunas) | pesanan_borongan_id + (status_proyek) + (status_pembayaran) + (tanggal_lunas) ]`
    - `dtBatal_Jadwal_Terkait` = `[ transaksi_penjualan_id | pesanan_borongan_id ] + status_pengiriman`
-   - `dtNota_Jual_Siap` = `Data_Penjualan + (dtPelanggan)`
-   - `dtNota_Borongan_Siap` = `Data_Borongan + dtPelanggan`
-   - `Nota_Penjualan` = `kode_transaksi + tanggal + (nama_pelanggan) + { nama_barang + satuan + jumlah + harga_satuan + subtotal } + (biaya_pengiriman) + total_bayar + metode_bayar + status_pembayaran + (tanggal_lunas)`
-   - `Nota_Borongan` = `kode_borongan + tanggal_mulai + tanggal_target + nama_pelanggan + lokasi_proyek + { nama_barang + satuan + jumlah_material + harga_satuan + subtotal_material } + biaya_jasa + (biaya_pengiriman) + total_biaya + metode_bayar + status_pembayaran + (tanggal_lunas) + status_proyek`
+   - `dtNota_Jual_Siap` = `Data_Penjualan + (dtPelanggan) + nama_lengkap + { nama_barang + satuan }`
+   - `dtNota_Borongan_Siap` = `Data_Borongan + dtPelanggan + { nama_barang + satuan }`
+   - `Nota_Penjualan` = `kode_transaksi + tanggal + nama_lengkap + (nama_pelanggan) + { nama_barang + satuan + jumlah + harga_satuan + subtotal } + (biaya_pengiriman) + total_bayar + metode_bayar + status_pembayaran + (tanggal_lunas)`
+   - `Nota_Borongan` = `kode_borongan + tanggal_mulai + tanggal_target + nama_pelanggan + (no_telepon) + lokasi_proyek + { nama_barang + satuan + jumlah_material + harga_satuan + subtotal_material } + biaya_jasa + (biaya_pengiriman) + total_biaya + metode_bayar + status_pembayaran + (tanggal_lunas) + status_proyek`
 
 3. **Aliran Data Penjadwalan Pengiriman Barang (Proses 3.0):**
-   - `Input_Jadwal_Kirim` = `[ transaksi_penjualan_id | pesanan_borongan_id ] + alamat_pengiriman + tanggal_kirim + jam_kirim + (confirm_buffer_warning)`
-   - `Info_Referensi_Kirim` = `[ transaksi_penjualan_id | pesanan_borongan_id ] + alamat_tujuan + biaya_pengiriman + status_referensi + status_jadwal_aktif`
+   - `Input_Jadwal_Kirim` = `[ transaksi_penjualan_id | pesanan_borongan_id ] + alamat_pengiriman + tanggal_kirim + jam_kirim + (confirm_buffer_warning)` *(dipetakan dari field `jenis_referensi` + `referensi_id` pada form)*
+   - `Info_Referensi_Kirim` = `[ transaksi_penjualan_id + perlu_pengiriman + biaya_pengiriman + status_pembayaran | pesanan_borongan_id + lokasi_proyek + biaya_pengiriman + status_proyek ] + (status_pengiriman)`
    - `dtJadwal_Valid` = `[ transaksi_penjualan_id | pesanan_borongan_id ] + alamat_pengiriman + tanggal_kirim + jam_kirim + biaya_pengiriman`
-   - `dtJadwal_Bentrok` = `{ kode_jadwal + kode_referensi + jam_kirim + alamat_pengiriman + status_pengiriman }`
+   - `dtJadwal_Bentrok` = `{ kode_jadwal + [ kode_transaksi | kode_borongan ] + jam_kirim + alamat_pengiriman + status_pengiriman }`
    - `dtJadwal_Terkonfirmasi` = `dtJadwal_Valid + (catatan_bentrok)`
    - `Data_Jadwal_Kirim` = `kode_jadwal + [ transaksi_penjualan_id | pesanan_borongan_id ] + alamat_pengiriman + tanggal_kirim + jam_kirim + biaya_pengiriman + status_pengiriman + (catatan_bentrok)`
    - `dtStatus_Jadwal` = `jadwal_pengiriman_id + status_pengiriman`
@@ -236,38 +236,41 @@ flowchart LR
    - `Data_Gaji` = `pesanan_borongan_id + tanggal_diproses + { karyawan_tukang_id + total_gaji + status_bayar + (tanggal_dibayar) + (catatan) }`
    - `dtProyek_Selesai` = `pesanan_borongan_id + kode_borongan + lokasi_proyek + status_proyek`
    - `dtTukang_Aktif` = `karyawan_tukang_id + kode_tukang + nama_tukang + status_karyawan`
-   - `dtCek_Duplikasi_Gaji` = `pesanan_borongan_id + karyawan_tukang_id + jumlah_slip_existing`
+   - `dtCek_Duplikasi_Gaji` = `pesanan_borongan_id + karyawan_tukang_id + (kode_gaji)` *(pengecekan ada/tidaknya record slip pada `penggajian_tukangs`)*
    - `dtPenugasan_Gaji_Valid` = `pesanan_borongan_id + tanggal_diproses + { karyawan_tukang_id + total_gaji + status_bayar + (tanggal_dibayar) + (catatan) }`
    - `dtGaji_Tersimpan` = `kode_gaji + karyawan_tukang_id + pesanan_borongan_id + tanggal_diproses + (tanggal_dibayar) + total_gaji + status_bayar + (catatan)`
    - `dtKoreksi_Bayar_Gaji` = `penggajian_tukang_id + [ dtEdit_Nominal_Gaji | dtPelunasan_Gaji ]`
    - `dtEdit_Nominal_Gaji` = `total_gaji + (catatan)`
-   - `dtPelunasan_Gaji` = `status_bayar + tanggal_dibayar`
-   - `Slip_Gaji` = `kode_gaji + kode_tukang + nama_tukang + kode_borongan + lokasi_proyek + tanggal_diproses + (tanggal_dibayar) + total_gaji + status_bayar + (catatan)`
+   - `dtPelunasan_Gaji` = `status_bayar + (tanggal_dibayar)`
+   - `Slip_Gaji` = `kode_gaji + kode_tukang + nama_tukang + kode_borongan + nama_pelanggan + lokasi_proyek + tanggal_diproses + (tanggal_dibayar) + total_gaji + status_bayar + (catatan)`
    - `Rekap_Gaji_Tukang` = `{ kode_gaji + nama_tukang + kode_borongan + tanggal_diproses + (tanggal_dibayar) + total_gaji + status_bayar + (catatan) } + total_belum_dibayar`
 
 5. **Aliran Data Stok Minimum & Pengadaan Bahan (Proses 5.0):**
-   - `dtStok_Kritis` = `{ material_id + kode_barang + nama_barang + kategori + stok_sisa + batas_minimum + harga_beli }`
-   - `Notif_Stok_Minimum` = `{ kode_barang + nama_barang + kategori + stok_sisa + batas_minimum }`
+   - `dtStok_Kritis` = `{ material_id + kode_barang + nama_barang + kategori + satuan + stok_sisa + batas_minimum + harga_beli }`
+   - `Notif_Stok_Minimum` = `{ kode_barang + nama_barang + kategori + satuan + stok_sisa + batas_minimum }`
    - `dtSupplier_Valid` = `supplier_id + kode_supplier + nama_supplier + (no_telepon)`
    - `Data_Pengadaan` = `kode_pengadaan + user_id + supplier_id + tanggal_pesan + (tanggal_terima) + { material_id + jumlah_pesan + harga_beli_satuan + subtotal } + total_pengadaan + status_penerimaan`
    - `dtDetail_Pengadaan` = `pengadaan_id + material_id + jumlah_pesan + harga_beli_satuan + subtotal`
    - `Nota_Pengadaan` = `kode_pengadaan + tanggal_terima + status_penerimaan`
    - `dtStatus_Pengadaan` = `pengadaan_id + status_penerimaan + (tanggal_terima)`
-   - `dtUpdate_Stok_Harga_Beli` = `{ material_id + jumlah_pesan + harga_beli_satuan } + (Peringatan_Margin_Negatif)`
-   - `Daftar_Pesanan_Bahan` = `kode_pengadaan + tanggal_pesan + nama_supplier + { kode_barang + nama_barang + satuan + jumlah_pesan + harga_beli_satuan + subtotal } + total_pengadaan`
+   - `dtUpdate_Stok_Harga_Beli` = `{ material_id + jumlah_pesan + harga_beli_satuan }`
+   - `Peringatan_Margin_Negatif` = `{ nama_barang }` *(peringatan antarmuka ke `Pengelola` saat `harga_beli > harga_jual`)*
+   - `Daftar_Pesanan_Bahan` = `kode_pengadaan + tanggal_pesan + status_penerimaan + nama_supplier + (no_telepon) + (tanggal_terima) + { nama_barang + satuan + jumlah_pesan + harga_beli_satuan + subtotal } + total_pengadaan`
 
 6. **Aliran Data Pembatalan & Pelaporan Operasional (Proses 6.0):**
-   - `Aksi_Pembatalan` = `[ transaksi_penjualan_id | pesanan_borongan_id | jadwal_pengiriman_id | pengadaan_id ] + peran_superadmin`
+   - `Aksi_Pembatalan` = `[ transaksi_penjualan_id | pesanan_borongan_id | jadwal_pengiriman_id | pengadaan_id ] + role`
    - `Filter_Periode_Laporan` = `dari + sampai`
    - `dtTransaksi_Periode` = `{ Data_Penjualan } + { Data_Borongan }`
    - `dtPengadaan_Periode` = `{ Data_Pengadaan } + total_pengadaan_dipesan`
    - `dtGaji_Periode` = `{ dtGaji_Tersimpan }`
    - `dtStok_Semua_Material` = `{ dtMaterial }`
-   - `Laporan_Penjualan_Lunas` = `{ kode_transaksi + nama_pelanggan + tanggal_lunas + total_bayar } + { kode_borongan + nama_pelanggan + tanggal_lunas + total_biaya } + total_pemasukan_lunas + total_piutang_belum_lunas`
+   - `Laporan_Penjualan_Lunas` = `{ kode_transaksi + (nama_pelanggan) + tanggal_lunas + total_bayar } + { kode_borongan + nama_pelanggan + tanggal_lunas + total_biaya } + total_penjualan_langsung + total_borongan_lunas + total_pemasukan_lunas + total_piutang_belum_lunas`
    - `Laporan_Pengadaan_Diterima` = `{ kode_pengadaan + nama_supplier + tanggal_terima + total_pengadaan } + total_pengadaan_diterima + total_pengadaan_dipesan`
    - `Laporan_Gaji_Dibayar` = `{ kode_gaji + nama_tukang + kode_borongan + tanggal_dibayar + total_gaji } + total_gaji_dibayar + total_gaji_belum_dibayar`
-   - `Laporan_Stok_Material` = `{ kode_barang + nama_barang + kategori + stok_sisa + batas_minimum + status_stok }`
+   - `Laporan_Stok_Material` = `{ kode_barang + nama_barang + stok_sisa + satuan + batas_minimum + status_stok }` *(dengan `status_stok` = `[ Aman | Kritis ]`)*
    - `Laporan_Operasional` = `Filter_Periode_Laporan + Laporan_Penjualan_Lunas + Laporan_Pengadaan_Diterima + Laporan_Gaji_Dibayar + Laporan_Stok_Material`
+
+   *(Catatan: elemen berawalan `Notif_*`, `Peringatan_*`, dan `Info_Blokir_*` merupakan pesan umpan balik/peringatan antarmuka sistem, sedangkan elemen `total_*` merupakan hasil agregasi `SUM(...)` pada query laporan/rekapitulasi).*
 
 ---
 
@@ -309,9 +312,12 @@ flowchart LR
     P1 <-->|"dtTukang"| D4
     P1 <-->|"dtSupplier"| D13
     D5 -->|"Info_Relasi_Master"| P1
+    D6 -->|"Info_Relasi_Master"| P1
     D7 -->|"Info_Relasi_Master"| P1
+    D8 -->|"Info_Relasi_Master"| P1
     D10 -->|"Info_Relasi_Master"| P1
     D11 -->|"Info_Relasi_Master"| P1
+    D12 -->|"Info_Relasi_Master"| P1
 
     Pengelola -->|"Data_Penjualan, Data_Borongan, dtStatus_Pembatalan_Order, Aksi_Pembatalan"| P2
     Pelanggan -->|"Pesanan_Material, Pesanan_Borongan"| P2
@@ -319,10 +325,12 @@ flowchart LR
     D2 -->|"Info_Stok_Harga"| P2
     P2 <-->|"dtMutasi_Stok, dtStok_Terbaru"| D2
     P2 <-->|"dtPelanggan"| D3
-    P2 <-->|"Data_Penjualan, dtStatus_Pembatalan_Order"| D5
-    P2 -->|"dtDetail_Penjualan"| D6
-    P2 <-->|"Data_Borongan, dtStatus_Pembatalan_Order"| D7
-    P2 -->|"dtDetail_Borongan"| D8
+    P2 <-->|"Data_Penjualan"| D5
+    P2 -->|"dtStatus_Pembatalan_Order"| D5
+    P2 <-->|"dtDetail_Penjualan"| D6
+    P2 <-->|"Data_Borongan"| D7
+    P2 -->|"dtStatus_Pembatalan_Order"| D7
+    P2 <-->|"dtDetail_Borongan"| D8
     P2 -->|"dtBatal_Jadwal_Terkait"| D9
 
     Pengelola -->|"Input_Jadwal_Kirim, dtStatus_Jadwal, Aksi_Pembatalan"| P3
@@ -330,18 +338,21 @@ flowchart LR
     D3 -->|"dtPelanggan"| P3
     D5 -->|"Info_Referensi_Kirim"| P3
     D7 -->|"Info_Referensi_Kirim"| P3
-    P3 <-->|"Data_Jadwal_Kirim, dtJadwal_Bentrok, dtStatus_Jadwal"| D9
+    D9 -->|"Info_Referensi_Kirim, dtJadwal_Bentrok, Data_Jadwal_Kirim"| P3
+    P3 -->|"Data_Jadwal_Kirim, dtStatus_Jadwal"| D9
 
     Pengelola -->|"Data_Gaji, dtKoreksi_Bayar_Gaji"| P4
     P4 -->|"Rekap_Gaji_Tukang"| Pengelola
     Tukang -->|"Konfirmasi_Selesai"| P4
     P4 -->|"Slip_Gaji"| Tukang
+    D3 -->|"dtPelanggan"| P4
     D7 -->|"dtProyek_Selesai"| P4
     D4 -->|"dtTukang_Aktif"| P4
-    P4 <-->|"dtCek_Duplikasi_Gaji, dtGaji_Tersimpan, dtKoreksi_Bayar_Gaji"| D10
+    D10 -->|"dtCek_Duplikasi_Gaji, dtGaji_Tersimpan"| P4
+    P4 -->|"dtGaji_Tersimpan, dtKoreksi_Bayar_Gaji"| D10
 
     Pengelola -->|"Data_Pengadaan, dtStatus_Pengadaan, Aksi_Pembatalan"| P5
-    P5 -->|"Notif_Stok_Minimum"| Pengelola
+    P5 -->|"Notif_Stok_Minimum, Peringatan_Margin_Negatif"| Pengelola
     Supplier -->|"Nota_Pengadaan"| P5
     P5 -->|"Daftar_Pesanan_Bahan"| Supplier
     D2 -->|"dtStok_Kritis"| P5
@@ -355,7 +366,7 @@ flowchart LR
     D3 -->|"dtPelanggan"| P6
     D4 -->|"dtTukang_Aktif"| P6
     D5 -->|"dtTransaksi_Periode"| P6
-    D7 -->|"dtTransaksi_Periode"| P6
+    D7 -->|"dtTransaksi_Periode, dtProyek_Selesai"| P6
     D10 -->|"dtGaji_Periode"| P6
     D11 -->|"dtPengadaan_Periode"| P6
     D13 -->|"dtSupplier_Valid"| P6
@@ -381,13 +392,16 @@ flowchart LR
     D3[("D3: Pelanggan")]
     D4[("D4: Karyawan_Tukang")]
     D5[("D5: Transaksi_Penjualan")]
+    D6[("D6: Detail_Penjualan")]
     D7[("D7: Pesanan_Borongan")]
+    D8[("D8: Detail_Borongan")]
     D10[("D10: Penggajian_Tukang")]
     D11[("D11: Pengadaan")]
+    D12[("D12: Detail_Pengadaan")]
     D13[("D13: Supplier")]
 
     Pengelola -->|"Data_Login"| P11
-    P11 <-->|"Data_Login, dtPengguna"| D1
+    D1 -->|"dtPengguna"| P11
     P11 -->|"Info_Login"| Pengelola
 
     Pengelola -->|"dtPelanggan"| P12
@@ -398,12 +412,17 @@ flowchart LR
 
     Pengelola -->|"dtMaterial"| P13
     P13 <-->|"dtMaterial"| D2
+    D6 -->|"Info_Relasi_Master"| P13
+    D8 -->|"Info_Relasi_Master"| P13
+    D12 -->|"Info_Relasi_Master"| P13
     P13 -->|"Info_Data_Master"| Pengelola
 
     Pengelola -->|"dtTukang, dtSupplier, dtPengguna"| P14
     P14 <-->|"dtTukang"| D4
     P14 <-->|"dtSupplier"| D13
     P14 <-->|"dtPengguna"| D1
+    D5 -->|"Info_Relasi_Master"| P14
+    D7 -->|"Info_Relasi_Master"| P14
     D10 -->|"Info_Relasi_Master"| P14
     D11 -->|"Info_Relasi_Master"| P14
     P14 -->|"Info_Data_Master"| Pengelola
@@ -452,8 +471,12 @@ flowchart LR
     P24 <-->|"dtMutasi_Stok, dtStok_Terbaru"| D2
 
     Pengelola -->|"Aksi_Pembatalan, dtStatus_Pembatalan_Order"| P25
-    P25 <-->|"Data_Penjualan, dtStatus_Pembatalan_Order"| D5
-    P25 <-->|"Data_Borongan, dtStatus_Pembatalan_Order"| D7
+    D5 -->|"Data_Penjualan"| P25
+    P25 -->|"dtStatus_Pembatalan_Order"| D5
+    D6 -->|"dtDetail_Penjualan"| P25
+    D7 -->|"Data_Borongan"| P25
+    P25 -->|"dtStatus_Pembatalan_Order"| D7
+    D8 -->|"dtDetail_Borongan"| P25
     P25 -->|"dtMutasi_Stok"| P24
     P25 -->|"dtBatal_Jadwal_Terkait"| D9
 
@@ -488,10 +511,11 @@ flowchart LR
     P32 -->|"dtJadwal_Terkonfirmasi"| P33
 
     P33 -->|"Data_Jadwal_Kirim"| D9
-    D9 -->|"Info_Jadwal_Kirim"| Pengelola
+    P33 -->|"Info_Jadwal_Kirim"| Pengelola
 
     Pengelola -->|"dtStatus_Jadwal, Aksi_Pembatalan"| P34
-    P34 <-->|"dtStatus_Jadwal, Data_Jadwal_Kirim"| D9
+    D9 -->|"Data_Jadwal_Kirim"| P34
+    P34 -->|"dtStatus_Jadwal"| D9
 ```
 
 #### D. DFD Level 2 Proses 4.0 (Mengelola Penggajian Tukang)
@@ -506,6 +530,7 @@ flowchart LR
     P43(["4.3 Edit Nominal/Catatan & Konfirmasi Pembayaran Gaji"])
     P44(["4.4 Penerbitan Slip Gaji PDF & Rekap Tertunggak"])
 
+    D3[("D3: Pelanggan")]
     D4[("D4: Karyawan_Tukang")]
     D7[("D7: Pesanan_Borongan")]
     D10[("D10: Penggajian_Tukang")]
@@ -520,11 +545,13 @@ flowchart LR
     P42 -->|"dtGaji_Tersimpan"| D10
 
     Superadmin -->|"dtKoreksi_Bayar_Gaji"| P43
-    P43 <-->|"dtKoreksi_Bayar_Gaji, dtGaji_Tersimpan"| D10
+    D10 -->|"dtGaji_Tersimpan"| P43
+    P43 -->|"dtKoreksi_Bayar_Gaji"| D10
 
     D10 -->|"dtGaji_Tersimpan"| P44
     D4 -->|"dtTukang_Aktif"| P44
     D7 -->|"dtProyek_Selesai"| P44
+    D3 -->|"dtPelanggan"| P44
     P44 -->|"Slip_Gaji"| Tukang
     P44 -->|"Rekap_Gaji_Tukang"| Superadmin
 ```
@@ -559,9 +586,11 @@ flowchart LR
     P53 <-->|"dtStatus_Pengadaan"| D11
     D12 -->|"dtDetail_Pengadaan"| P53
     P53 -->|"dtUpdate_Stok_Harga_Beli"| D2
+    P53 -->|"Peringatan_Margin_Negatif"| Pengelola
 
     Pengelola -->|"Aksi_Pembatalan"| P54
-    P54 <-->|"Data_Pengadaan, dtStatus_Pengadaan"| D11
+    D11 -->|"Data_Pengadaan"| P54
+    P54 <-->|"dtStatus_Pengadaan"| D11
     D12 -->|"dtDetail_Pengadaan"| P54
     D13 -->|"dtSupplier_Valid"| P54
     P54 -->|"Daftar_Pesanan_Bahan"| Supplier
@@ -592,6 +621,7 @@ flowchart LR
     D7 -->|"dtTransaksi_Periode"| P61
     D3 -->|"dtPelanggan"| P61
 
+    Superadmin -->|"Filter_Periode_Laporan"| P62
     D11 -->|"dtPengadaan_Periode"| P62
     D13 -->|"dtSupplier_Valid"| P62
     D10 -->|"dtGaji_Periode"| P62
@@ -600,6 +630,7 @@ flowchart LR
 
     D2 -->|"dtStok_Semua_Material"| P63
 
+    Superadmin -->|"Filter_Periode_Laporan"| P64
     P61 -->|"Laporan_Penjualan_Lunas"| P64
     P62 -->|"Laporan_Pengadaan_Diterima, Laporan_Gaji_Dibayar"| P64
     P63 -->|"Laporan_Stok_Material"| P64
@@ -608,18 +639,38 @@ flowchart LR
 
 ---
 
-### 3.2.4 Proses Spesifikasi
+### 3.2.4 Proses Spesifikasi (Per Proses Level 2: `1.1` – `6.4`)
 
 **Tabel 3. Proses Spesifikasi**
 
 | No. | Nama Proses | Input | Output | Spesifikasi / Logika Proses |
 | :---: | :--- | :--- | :--- | :--- |
-| **1.0** | Mengelola Autentikasi & Data Master *(1.1–1.4)* | `Data_Login`, `Data_Master`, `Info_Relasi_Master` | `Info_Login`, `Info_Data_Master`, Update `D1`, `D2`, `D3`, `D4`, `D13` | 1. **Autentikasi (`1.1`):** Mencocokkan `username` dan hash Bcrypt kata sandi pada `D1 Pengguna` (dilindungi *rate limiter* 10/menit + regenerasi sesi). Mengembalikan `Info_Login` dengan peran (`Superadmin`/`Admin`).<br>2. **Data Master (`1.2`–`1.4`):** `Superadmin` mengelola seluruh master (`Material`, `Pelanggan`, `Karyawan_Tukang`, `Supplier`, `Pengguna`). `Admin` hanya melihat `Material` dan mengelola `Pelanggan`. Penghapusan ditolak bila `Info_Relasi_Master` menunjukkan keterikatan transaksi/pengadaan/gaji. |
-| **2.0** | Mengelola Penjualan & Pesanan Borongan *(2.1–2.6)* | `Pesanan_Material`, `Pesanan_Borongan`, `Data_Penjualan`, `Data_Borongan`, `Aksi_Pembatalan` | `Nota_Penjualan`, `Nota_Borongan` (PDF), Update `D2`, `D3`, `D5`–`D9` | 1. **Validasi (`2.1`):** Memilih pelanggan terdaftar, membuat pelanggan baru di `D3`, atau *Pelanggan Umum* (khusus POS); melarang material ganda (`distinct`); mengunci baris `D2 Material` (`lockForUpdate()`) dan memvalidasi `stok_sisa >= jumlah`.<br>2. **Transaksi (`2.2`–`2.4`):** Membuat `TRX-XXXXXX` / `BRN-XXXXXX`, menghitung ulang harga & total di *server*, memotong stok atomik via `dtMutasi_Stok`, dan menetapkan fallback `tanggal_lunas = hari ini` jika `Lunas`.<br>3. **Kendali Status & Pembatalan (`2.5`–`2.6`):** Status proyek maju searah (`Menunggu → Berjalan → Selesai`). Hanya `Superadmin` yang dapat memverifikasi `Selesai`, mengembalikan `Lunas → Belum Lunas`, dan membatalkan transaksi/borongan (`Dibatalkan` + memulihkan stok + `dtBatal_Jadwal_Terkait`). |
-| **3.0** | Mengelola Penjadwalan Pengiriman *(3.1–3.4)* | `Input_Jadwal_Kirim`, `dtStatus_Jadwal`, `Aksi_Pembatalan` | `Info_Jadwal_Kirim`, Simpan/Update `D9` | 1. **Referensi (`3.1`):** Menerima POS aktif beropsi antar atau Borongan berstatus `Menunggu`/`Berjalan` yang belum memiliki jadwal aktif; menyalin `biaya_pengiriman` secara *read-only*.<br>2. **Validasi Waktu & Bentrok (`3.2`–`3.3`):** Melarang tanggal/jam masa lalu; memblokir mutlak bentrok tepat waktu terhadap `dtJadwal_Bentrok` (`!= Selesai, Dibatalkan`); memberi peringatan konfirmasi bila selisih ≤ 1 jam dan menyimpan ringkasan bersih ke `catatan_bentrok` (maks. 255 karakter).<br>3. **Status (`3.4`):** Transisi maju `Terjadwal → Dikirim → Selesai`, atau `Dibatalkan` khusus `Superadmin`. |
-| **4.0** | Mengelola Penggajian Tukang *(4.1–4.4)* | `Konfirmasi_Selesai`, `Data_Gaji`, `dtKoreksi_Bayar_Gaji` | `Slip_Gaji` (PDF), `Rekap_Gaji_Tukang`, Simpan/Update `D10` | 1. **Kelayakan (`4.1`):** Hanya proyek borongan berstatus **`Selesai`** (`D7`) dan tukang berstatus **`Aktif`** (`D4`) yang dapat diproses; mencegah duplikasi tukang pada proyek yang sama (`distinct` + `dtCek_Duplikasi_Gaji`).<br>2. **Validasi Tanggal & Nominal (`4.2`–`4.3`):** `tanggal_diproses <= hari ini`, `tanggal_dibayar >= tanggal_diproses` dan `<= hari ini`. Selama status `Belum Dibayar`, `Superadmin` dapat mengedit `total_gaji` dan `catatan`.<br>3. **Penguncian & Slip (`4.3`–`4.4`):** Transisi `Belum Dibayar → Dibayar` mengunci record secara permanen dan menyediakan Slip Gaji PDF. |
-| **5.0** | Mengelola Pengadaan & Pemantauan Stok *(5.1–5.4)* | `Data_Pengadaan`, `Nota_Pengadaan`, `Aksi_Pembatalan` | `Notif_Stok_Minimum`, `Daftar_Pesanan_Bahan` (PDF), Update `D2`, `D11`, `D12` | 1. **Stok Kritis (`5.1`):** Menyorot `dtStok_Kritis` (`stok_sisa <= batas_minimum`) beserta tombol `+ Buat Pengadaan Stok Kritis`.<br>2. **PO & Penerimaan (`5.2`–`5.3`):** Validasi `tanggal_pesan <= hari ini` dan item `distinct`; saat `Diterima` (`lockForUpdate()`), mengisi `tanggal_terima`, menambah `stok_sisa`, memperbarui `harga_beli` di `D2`, dan memberi peringatan bila `harga_beli > harga_jual`.<br>3. **Pembatalan (`5.4`):** `Superadmin` dapat membatalkan PO berstatus `Dipesan` menjadi `Dibatalkan`. |
-| **6.0** | Mengelola Pelaporan Operasional *(6.1–6.4)* | `Filter_Periode_Laporan`, Data `D2`–`D5`, `D7`, `D10`, `D11`, `D13` | `Laporan_Operasional` (Web & PDF) | Memvalidasi `sampai >= dari` lalu merekapitulasi secara *cash-basis*: `Laporan_Penjualan_Lunas` (`tanggal_lunas`), `Laporan_Pengadaan_Diterima` (`tanggal_terima` + total dipesan `!= Dibatalkan`), `Laporan_Gaji_Dibayar` (`tanggal_dibayar`), Piutang `Belum Lunas`, Gaji `Belum Dibayar`, serta `Laporan_Stok_Material` pada tampilan web dan PDF. |
+| **1.1** | Autentikasi Login & Validasi Peran | `Data_Login`, `dtPengguna` (`D1`) | `Info_Login` | Mencocokkan `username` dan hash Bcrypt kata sandi pada `D1 Pengguna`, dilindungi *rate limiter* `10/menit` per `username\|IP`. Jika valid, memanggil regenerasi sesi dan mengembalikan `Info_Login` beserta peran (`Superadmin` / `Admin`); jika gagal, mengembalikan galat validasi tanpa membocorkan detail akun. |
+| **1.2** | Pengelolaan Data Pelanggan | `dtPelanggan`, `Info_Relasi_Master` (`D5`, `D7`) | `dtPelanggan` (`D3`), `Info_Data_Master` | Menyediakan pencarian dan CRUD data pelanggan (`PLG-XXXX`) bagi `Superadmin` dan `Admin`. Saat hapus, memeriksa `Info_Relasi_Master` pada `D5` dan `D7`; jika pelanggan sudah memiliki riwayat transaksi/borongan, penghapusan ditolak (`Notif_Tolak_Hapus_Master`). |
+| **1.3** | Pemantauan & Pengelolaan Material | `dtMaterial`, `Info_Relasi_Master` (`D6`, `D8`, `D12`) | `dtMaterial` (`D2`), `Info_Data_Master` | `Admin` hanya dapat melihat daftar & filter material (`BRG-XXXX`, kategori, satuan, stok kritis). `Superadmin` memiliki akses penuh CRUD (termasuk `harga_beli`, `harga_jual`, `stok_sisa`, dan `batas_minimum >= 1`); rute mutasi menolak `Admin` dengan `403 Forbidden`, serta menolak hapus bila `Info_Relasi_Master` (`D6`, `D8`, `D12`) menunjukkan material berelasi transaksi/pengadaan. |
+| **1.4** | Pengelolaan Master Tukang, Supplier & Pengguna | `dtTukang`, `dtSupplier`, `dtPengguna`, `Info_Relasi_Master` (`D5`, `D7`, `D10`, `D11`) | `dtTukang` (`D4`), `dtSupplier` (`D13`), `dtPengguna` (`D1`), `Info_Data_Master` | Akses eksklusif `Superadmin` (`role:Superadmin`). Mengelola data `Karyawan_Tukang` (`TKG-XXX`), `Supplier` (`SUP-XXX`), dan `Pengguna` (`USR-XXX`, validasi `username` unik & hash Bcrypt). Menolak penghapusan tukang/supplier/pengguna yang sudah terikat pada `D5`/`D7`/`D10`/`D11` serta melarang pengguna menghapus akunnya sendiri. |
+| **2.1** | Validasi Pelanggan, Material Unik & Cek Stok | `Data_Penjualan`, `Data_Borongan`, `Pesanan_Material`, `Pesanan_Borongan`, `dtPelanggan` (`D3`), `Info_Stok_Harga` (`D2`) | `dtPelanggan` (`D3`), `dtPesanan_Material_Valid`, `dtPesanan_Borongan_Valid` | 1. **Pelanggan:** Memilih `pelanggan_id` yang ada, membuat pelanggan baru di `D3` (*inline quick-create*, wajib pada borongan), atau membiarkan kosong (*Pelanggan Umum* pada POS).<br>2. **Validasi Input & Stok:** Melarang pemilihan material ganda (`distinct`), memvalidasi `tanggal_mulai >= hari ini` & `tanggal_target >= tanggal_mulai` pada borongan, lalu mengunci baris `D2 Material` (`lockForUpdate()`) dan memastikan `stok_sisa >= jumlah` (POS) atau `jumlah_material` (Borongan). |
+| **2.2** | Pencatatan Transaksi Penjualan (POS) | `dtPesanan_Material_Valid` | `Data_Penjualan` (`D5`), `dtDetail_Penjualan` (`D6`), `dtMutasi_Stok`, `dtNota_Jual_Siap` | Membuat kode unik `TRX-XXXXXX`, menghitung ulang di *server* `subtotal = jumlah * harga_jual` dan `total_bayar = SUM(subtotal) + (biaya_pengiriman jika perlu_pengiriman = true)`, menyimpan header (`tanggal = now()`, `user_id`) ke `D5` dan rincian ke `D6`, mengisi `tanggal_lunas` (`<= hari ini`, default hari ini) bila `Lunas`, serta mengirim `dtMutasi_Stok` ke `2.4`. |
+| **2.3** | Pencatatan Pesanan Paket Borongan | `dtPesanan_Borongan_Valid` | `Data_Borongan` (`D7`), `dtDetail_Borongan` (`D8`), `dtMutasi_Stok`, `dtNota_Borongan_Siap` | Membuat kode unik `BRN-XXXXXX` dengan `status_proyek = Menunggu`, menghitung ulang di *server* `total_biaya = SUM(subtotal_material) + biaya_jasa + biaya_pengiriman`, menyimpan header ke `D7` dan rincian + *snapshot* `harga_satuan` ke `D8`, mengisi `tanggal_lunas = hari ini` bila `Lunas` dan `tanggal_lunas` kosong, serta mengirim `dtMutasi_Stok` ke `2.4`. |
+| **2.4** | Pemotongan & Pemulihan Stok Atomik | `dtMutasi_Stok`, `dtStok_Terbaru` (`D2`) | `dtMutasi_Stok`, `dtStok_Terbaru` (`D2`) | Berjalan di dalam `DB::transaction()` menggunakan `StokService` (`lockForUpdate()`). Untuk `jenis_mutasi = Potong`, mengurangi `stok_sisa = stok_sisa - jumlah`; untuk `jenis_mutasi = Pulihkan` (pembatalan oleh `2.5`), mengembalikan `stok_sisa = stok_sisa + jumlah`. |
+| **2.5** | Pembatalan Pesanan & Koreksi Lunas (`Superadmin`) | `Aksi_Pembatalan`, `dtStatus_Pembatalan_Order`, `Data_Penjualan` (`D5`), `dtDetail_Penjualan` (`D6`), `Data_Borongan` (`D7`), `dtDetail_Borongan` (`D8`) | `dtStatus_Pembatalan_Order` (`D5`, `D7`), `dtMutasi_Stok`, `dtBatal_Jadwal_Terkait` (`D9`) | 1. **Koreksi Pelunasan:** Mengubah `Belum Lunas → Lunas` boleh untuk `Admin`/`Superadmin` dengan `tanggal_lunas <= hari ini`; mengembalikan `Lunas → Belum Lunas` khusus `Superadmin` (`403` bagi `Admin`). Tetap tersedia pada Borongan `Selesai` selama belum `Dibatalkan`.<br>2. **Status Proyek:** `Menunggu → Berjalan` boleh untuk `Admin`/`Superadmin`; verifikasi `Selesai` (dari `Menunggu` atau `Berjalan`) khusus `Superadmin` dan mengunci `status_proyek`.<br>3. **Pembatalan (`Superadmin`):** Mengubah status POS/Borongan (`Menunggu`/`Berjalan`) menjadi `Dibatalkan` dan `tanggal_lunas = NULL`, membaca `D6`/`D8` untuk memulihkan stok via `2.4`, serta membatalkan jadwal pengiriman aktif pada `D9` (`dtBatal_Jadwal_Terkait`). |
+| **2.6** | Penerbitan Nota PDF | `dtNota_Jual_Siap`, `dtNota_Borongan_Siap` | `Nota_Penjualan` (PDF), `Nota_Borongan` (PDF) | Menyusun rincian item, *snapshot* `harga_satuan`, `biaya_jasa` (khusus borongan), `biaya_pengiriman`, metode/status pembayaran, dan total akhir ke dalam templat PDF siap unduh (*DomPDF*). |
+| **3.1** | Validasi Referensi Pesanan Aktif | `Input_Jadwal_Kirim`, `Info_Referensi_Kirim` (`D5`, `D7`, `D9`), `dtPelanggan` (`D3`) | `dtJadwal_Valid` | Memastikan referensi merupakan POS beropsi `perlu_pengiriman = true` (status `!= Dibatalkan`) atau Borongan berstatus `Menunggu`/`Berjalan` (bukan `Selesai`/`Dibatalkan`) yang belum memiliki jadwal aktif pada `D9`. Memvalidasi `tanggal_kirim >= hari ini` (dan `jam_kirim >= jam saat ini` bila hari ini), serta menyalin `biaya_pengiriman` secara *read-only* tanpa mengubah total tagihan. |
+| **3.2** | Pemeriksaan Bentrok Jadwal 2 Tingkat | `dtJadwal_Valid`, `dtJadwal_Bentrok` (`D9`) | `Info_Jadwal_Kirim`, `dtJadwal_Terkonfirmasi` | Memeriksa seluruh jadwal aktif (`status_pengiriman` bukan `Selesai` atau `Dibatalkan`) di `D9` pada `tanggal_kirim` yang sama:<br>1. Selisih `0` menit (jam sama persis) → **Blokir mutlak** (`Info_Blokir_Bentrok`).<br>2. Selisih `<= 60` menit tanpa centang konfirmasi → Kirim `Peringatan_Bentrok_Jadwal`; jika dikonfirmasi, teruskan `dtJadwal_Terkonfirmasi` beserta ringkasan bersih ke `3.3`. |
+| **3.3** | Simpan Jadwal & Catatan Bentrok | `dtJadwal_Terkonfirmasi` | `Data_Jadwal_Kirim` (`D9`), `Info_Jadwal_Kirim` | Membuat kode unik `JDW-XXXXXX` dengan `status_pengiriman = Terjadwal` dan menyimpan ke `D9 Jadwal_Pengirimen` beserta `catatan_bentrok` (bersih tanpa teks instruksi form, maksimal 255 karakter), lalu menampilkan konfirmasi jadwal (`Info_Jadwal_Kirim`). |
+| **3.4** | Kontrol Status Kirim & Pembatalan Jadwal | `dtStatus_Jadwal`, `Aksi_Pembatalan`, `Data_Jadwal_Kirim` (`D9`) | `dtStatus_Jadwal` (`D9`) | Mengontrol transisi maju satu arah `Terjadwal → Dikirim → Selesai` (terkunci di `Selesai`). Khusus `Superadmin`, menyediakan aksi pembatalan jadwal saat berstatus `Terjadwal`/`Dikirim` menjadi `Dibatalkan` (entri tetap tersimpan di `D9` dan pesanan dapat dijadwalkan ulang). |
+| **4.1** | Validasi Proyek Selesai, Tukang Aktif & Anti-Duplikasi | `Data_Gaji`, `Konfirmasi_Selesai`, `dtProyek_Selesai` (`D7`), `dtTukang_Aktif` (`D4`), `dtCek_Duplikasi_Gaji` (`D10`) | `dtPenugasan_Gaji_Valid` | Akses khusus `Superadmin`. Memvalidasi `pesanan_borongan_id` pada `D7` harus berstatus **`Selesai`**, setiap `karyawan_tukang_id` pada `D4` harus berstatus **`Aktif`** dan `distinct`, tidak memiliki slip ganda di `D10`, `tanggal_diproses <= hari ini`, serta `tanggal_dibayar >= tanggal_diproses` dan `<= hari ini`. |
+| **4.2** | Pencatatan Penugasan & Nominal Gaji Manual | `dtPenugasan_Gaji_Valid` | `dtGaji_Tersimpan` (`D10`) | Membuat kode unik `GAJ-XXXXXX` untuk setiap tukang pada pengajuan, menyimpan `total_gaji` manual (`>= 0`), `status_bayar` (`Belum Dibayar` / `Dibayar`), `tanggal_dibayar` (default `tanggal_diproses` bila langsung `Dibayar`), dan `catatan` opsional ke `D10 Penggajian_Tukang`. |
+| **4.3** | Edit Nominal/Catatan & Konfirmasi Pembayaran Gaji | `dtKoreksi_Bayar_Gaji`, `dtGaji_Tersimpan` (`D10`) | `dtKoreksi_Bayar_Gaji` (`D10`) | Akses khusus `Superadmin`:<br>1. Selama `status_bayar = Belum Dibayar`, dapat memperbarui `total_gaji` dan `catatan`.<br>2. Saat menandai `Dibayar`, memvalidasi `tanggal_dibayar >= tanggal_diproses` & `<= hari ini` (default hari ini bila dikosongkan), lalu mengunci record secara permanen (tidak dapat diubah atau dikembalikan ke `Belum Dibayar`). |
+| **4.4** | Penerbitan Slip Gaji PDF & Rekap Tertunggak | `dtGaji_Tersimpan` (`D10`), `dtTukang_Aktif` (`D4`), `dtProyek_Selesai` (`D7`), `dtPelanggan` (`D3`) | `Slip_Gaji` (PDF), `Rekap_Gaji_Tukang` | Menghitung agregat `total_belum_dibayar` pada `D10`, menyajikan tabel rekap gaji beserta filter `status_bayar` kepada `Superadmin`, dan menyusun Slip Gaji PDF individual (`GAJ-XXXXXX`) lengkap dengan data tukang (`D4`), proyek (`D7`), serta nama pelanggan (`D3`). |
+| **5.1** | Pemantauan Stok Minimum & Pre-Fill Kritis | `dtStok_Kritis` (`D2`) | `Notif_Stok_Minimum` | Membaca `D2 Material` dengan kondisi `stok_sisa <= batas_minimum`, menampilkan angka *badge* di *sidebar*, panel peringatan di *Dashboard* & `/pengadaan`, serta menyiapkan daftar item otomatis (`$initialItems`) ketika tombol `+ Buat Pengadaan Stok Kritis` (`?kritis=1`) diakses. |
+| **5.2** | Pembuatan Pesanan Pengadaan ke Supplier | `Data_Pengadaan`, `dtSupplier_Valid` (`D13`) | `Data_Pengadaan` (`D11`), `dtDetail_Pengadaan` (`D12`) | Memvalidasi `supplier_id` terdaftar di `D13`, `tanggal_pesan <= hari ini`, dan item material terdaftar di `D2` secara `distinct` (`jumlah_pesan >= 1`, `harga_beli_satuan >= 0`), lalu membuat kode unik `PGD-XXXXXX` berstatus `Dipesan` ke `D11` dan rincian item ke `D12`. |
+| **5.3** | Konfirmasi Penerimaan Barang & Update Stok/Harga | `Nota_Pengadaan`, `dtStatus_Pengadaan` (`D11`), `dtDetail_Pengadaan` (`D12`) | `dtStatus_Pengadaan` (`D11`), `dtUpdate_Stok_Harga_Beli` (`D2`), `Peringatan_Margin_Negatif` | Mengunci baris `D11` dan `D2` (`lockForUpdate()`) saat barang diterima: menolak PO berstatus `Diterima`/`Dibatalkan`, mengubah status menjadi `Diterima` dengan `tanggal_terima = hari ini`, menambah `stok_sisa` di `D2`, memperbarui `harga_beli` jika `> 0`, serta menampilkan `Peringatan_Margin_Negatif` kepada `Pengelola` bila `harga_beli > harga_jual`. |
+| **5.4** | Pembatalan PO (`Superadmin`) & Cetak Daftar Pesanan PDF | `Aksi_Pembatalan`, `Data_Pengadaan` (`D11`), `dtStatus_Pengadaan` (`D11`), `dtDetail_Pengadaan` (`D12`), `dtSupplier_Valid` (`D13`) | `dtStatus_Pengadaan` (`D11`), `Daftar_Pesanan_Bahan` (PDF) | Menyediakan pembatalan PO yang masih berstatus `Dipesan` menjadi `Dibatalkan` khusus `Superadmin` (entri tetap tersimpan), serta menyusun dokumen PDF *Daftar Pesanan Pengadaan Bahan Baku* (`PGD-XXXXXX`) untuk `Supplier`. |
+| **6.1** | Validasi Periode & Rekap Pemasukan Lunas / Piutang | `Filter_Periode_Laporan`, `dtTransaksi_Periode` (`D5`, `D7`), `dtPelanggan` (`D3`) | `Laporan_Penjualan_Lunas` | Akses khusus `Superadmin`. Memvalidasi `sampai >= dari` (default awal bulan s.d. hari ini), menjumlahkan dan merinci transaksi POS (`D5`) dan Borongan (`D7`) berstatus `Lunas` berdasarkan `tanggal_lunas`, serta menghitung total `Belum Lunas` sebagai piutang berjalan. |
+| **6.2** | Rekap Pengadaan Diterima & Gaji Dibayar | `Filter_Periode_Laporan`, `dtPengadaan_Periode` (`D11`), `dtSupplier_Valid` (`D13`), `dtGaji_Periode` (`D10`), `dtTukang_Aktif` (`D4`), `dtProyek_Selesai` (`D7`) | `Laporan_Pengadaan_Diterima`, `Laporan_Gaji_Dibayar` | Merekap rincian & total PO `Diterima` berdasarkan `tanggal_terima` (dan total PO dipesan yang `!= Dibatalkan` berdasarkan `tanggal_pesan`), serta merekap rincian & total gaji `Dibayar` berdasarkan `tanggal_dibayar` pada rentang `[dari, sampai]` beserta kewajiban gaji `Belum Dibayar`. |
+| **6.3** | Rekap Kondisi Sisa Stok Material | `dtStok_Semua_Material` (`D2`) | `Laporan_Stok_Material` | Mengambil seluruh daftar material dari `D2` terurut `kode_barang`, menghitung jumlah item berstatus `Kritis` (`stok_sisa <= batas_minimum`) maupun `Aman`. |
+| **6.4** | Penyusunan Laporan Web & Ekspor Laporan PDF | `Filter_Periode_Laporan`, `Laporan_Penjualan_Lunas`, `Laporan_Pengadaan_Diterima`, `Laporan_Gaji_Dibayar`, `Laporan_Stok_Material` | `Laporan_Operasional` | Menggabungkan 4 kartu KPI dan 4 tabel rekap (Penjualan & Borongan Lunas, Sisa Stok Material, Pengadaan Bahan Diterima, dan Penggajian Tukang Dibayar) ke halaman Web `/laporan` serta berkas PDF siap unduh (*DomPDF*). |
 
 ---
 
@@ -892,7 +943,7 @@ erDiagram
 | `kode_transaksi` | String | `TRX-XXXXXX` (UK) | 15 | Unik (`TRX-000001` dst.) | - | Tidak |
 | `pelanggan_id` | Integer | Referensi `pelanggans.id` (FK) | BigInt | `>= 1` (`nullOnDelete`) | `NULL` | Ya |
 | `user_id` | Integer | Referensi `users.id` (FK) | BigInt | `>= 1` | - | Tidak |
-| `tanggal` | DateTime | `YYYY-MM-DD HH:MM` | - | Terindeks | Auto | Tidak |
+| `tanggal` | DateTime | `YYYY-MM-DD HH:MM:SS` | - | Terindeks | Auto | Tidak |
 | `perlu_pengiriman` | Boolean | `true / false` | 1 | `0, 1` | `false` | Tidak |
 | `biaya_pengiriman` | Number | Rupiah (IDR) | BigInt | `>= 0` | `0` | Tidak |
 | `total_bayar` | Number | Rupiah (IDR) | BigInt | `>= 0` | `0` | Tidak |
