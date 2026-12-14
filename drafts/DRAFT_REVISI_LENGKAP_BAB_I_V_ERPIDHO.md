@@ -1098,13 +1098,218 @@ Antarmuka **ERPIDHO** dirancang sebagai *Responsive Web Application* yang mencak
 3. **Responsivitas:** *Sidebar* permanen di desktop (`lg`) dan *slide-over drawer* di mobile dengan tombol cepat `+ Kasir (POS)` dan `+ Borongan`.
 
 ## 4.3 User Flow Proses Bisnis Utama
-1. **Autentikasi (`FR-01`):** Login `/login` → Validasi peran (`Superadmin` / `Admin`) → Masuk `/dashboard` dengan *sidebar* sesuai hak akses (`Khusus Superadmin` hanya tampil bagi `Superadmin`).
-2. **Penjualan Langsung / POS (`FR-02`):** Pilih atau tambah pelanggan inline (atau *Pelanggan Umum*) → Pilih baris material unik (`distinct`) → Centang opsi *Perlu Pengiriman* & ongkir jika diantar → Pilih metode, status bayar (`Lunas`/`Belum Lunas`), dan `tanggal_lunas` → Simpan (potong stok atomik) → Di halaman detail, `Superadmin` dapat membatalkan transaksi (`Batalkan Transaksi`) untuk mengembalikan stok atau membalik status `Lunas`.
-3. **Pesanan Borongan (`FR-02`):** Pilih/buat pelanggan (wajib) → Isi tanggal mulai/target, lokasi, `biaya_jasa`, `biaya_pengiriman`, pembayaran, dan material unik (`distinct`) → Simpan (`Menunggu`) → `Admin`/`Superadmin` memajukan ke `Berjalan` → `Superadmin` memverifikasi `Selesai` (atau membatalkan pesanan saat `Menunggu`/`Berjalan`).
-4. **Penjadwalan Pengiriman (`FR-03`):** Pilih pesanan POS/Borongan aktif (`Menunggu`/`Berjalan` dan belum terjadwal aktif) → Alamat dan `biaya_pengiriman` terisi otomatis → Sistem cek bentrok 2 tingkat → Jalankan bertahap `Mulai Kirim → Tandai Selesai`, atau `Batalkan` khusus `Superadmin`.
-5. **Pengadaan & Stok (`FR-05`):** Gunakan `+ Buat Pengadaan Stok Kritis` (menghasilkan form baris yang bisa dihapus per baris sesuai supplier) atau buat baru → Simpan (`Dipesan`) → Konfirmasi terima barang (`+ Stok`, update `harga_beli`, peringatan bila margin negatif) atau `Batalkan Pengadaan` khusus `Superadmin`.
-6. **Penggajian Tukang (`FR-04`, Khusus `Superadmin`):** Pilih proyek berstatus **`Selesai`** dan `tanggal_diproses` → Pilih tukang `Aktif`, `total_gaji`, status bayar, `tanggal_dibayar` (`>= tanggal_diproses`), dan catatan → Simpan → Untuk status `Belum Dibayar`, `Superadmin` dapat klik **`Ubah Nominal`** untuk koreksi gaji/catatan atau **`Tandai Dibayar`** untuk mengunci permanen dan mengunduh Slip Gaji PDF.
-7. **Pelaporan Operasional (`FR-06`, Khusus `Superadmin`):** Pilih periode `Dari`–`Sampai` → Lihat 4 kartu KPI + 4 tabel rincian (Penjualan & Borongan Lunas, Pengadaan Diterima, Penggajian Dibayar, dan Sisa Stok Material) → Unduh Laporan PDF.
+
+Seluruh alur interaksi pengguna (*user flow*) pada **ERPIDHO** mengikuti pengelompokan kebutuhan fungsional **`FR-01`–`FR-06`** (`4.3.1`–`4.3.7`) beserta cabang validasi hak akses (`Superadmin` vs. `Admin`), pemotongan/pemulihan stok, modal konfirmasi global, dan ekspor dokumen PDF sebagai berikut.
+
+### 4.3.1 Autentikasi & Pengelolaan Data Master (`FR-01`)
+Pengguna masuk melalui `/login` (`username`, `password`, dan opsi *Ingat saya*) yang dilindungi *rate limiter* `10/menit` → Jika valid, sesi diregenerasi dan pengguna masuk `/dashboard` dengan *sidebar* sesuai perannya (`Superadmin` atau `Admin`). Dari *sidebar*:
+- **`Admin` & `Superadmin`:** Dapat mengelola CRUD **Pelanggan** (`/pelanggans`) dan melihat/memfilter daftar **Material** (`/materials`, rute mutasi menolak `Admin` dengan `403`).
+- **Khusus `Superadmin`:** Dapat mengelola CRUD penuh **Material** (`/materials`), **Karyawan Tukang** (`/tukangs`), **Supplier** (`/suppliers`), dan **Pengguna Sistem** (`/pengguna`). Saat aksi **Hapus** dikonfirmasi lewat modal, sistem memeriksa relasi transaksi/pengadaan/penggajian (serta larangan menghapus akun yang sedang aktif dipakai pada `Pengguna`) sebelum mengizinkan penghapusan.
+
+```mermaid
+flowchart TD
+    Start(["Buka /login"]) --> FormLogin["Isi username, password, dan opsi Ingat saya"]
+    FormLogin --> RateLimit{"Melebihi 10 percobaan per menit?"}
+    RateLimit -->|"Ya"| Err429["Blokir sementara HTTP 429 Too Many Requests"]
+    RateLimit -->|"Tidak"| CekKred{"Kredensial & Bcrypt valid?"}
+    CekKred -->|"Tidak"| ErrLogin["Kembali ke /login dengan pesan galat validasi"]
+    CekKred -->|"Ya"| RegenSesi["Regenerasi sesi & muat peran user"]
+    RegenSesi --> Dash["Masuk /dashboard dengan sidebar sesuai peran"]
+
+    Dash --> RoleMenu{"Pilih menu Data Master di sidebar"}
+    RoleMenu -->|"Admin & Superadmin: Pelanggan"| CrudPlg["Buka /pelanggans untuk Cari / Tambah / Ubah / Hapus"]
+    RoleMenu -->|"Admin: Material"| ReadMat["Buka /materials hanya lihat & filter stok"]
+    RoleMenu -->|"Superadmin: Material / Tukang / Supplier / Pengguna"| CrudSup["Buka menu master terkait untuk Cari / Tambah / Ubah / Hapus"]
+
+    ReadMat -->|"Akses mutasi oleh Admin"| Tolak403["Ditolak HTTP 403 Forbidden"]
+    CrudPlg --> PilihAksi{"Aksi data?"}
+    CrudSup --> PilihAksi
+
+    PilihAksi -->|"Tambah / Ubah"| FormMaster["Isi form master & validasi input unik"]
+    FormMaster --> SimpanMaster["Simpan ke database & tampilkan notifikasi sukses"]
+    PilihAksi -->|"Hapus"| ModalHapus["Modal Konfirmasi Global Hapus"]
+    ModalHapus --> CekRelasi{"Ada relasi transaksi atau akun sendiri?"}
+    CekRelasi -->|"Ya"| TolakHapus["Tolak hapus & tampilkan galat relasi"]
+    CekRelasi -->|"Tidak"| HapusSukses["Hapus record master & kembali ke daftar"]
+```
+
+### 4.3.2 Penjualan Langsung / POS (`FR-02`)
+Buka **Penjualan Langsung (POS)** (`/penjualan`) → Klik **`+ Transaksi Baru`** (`/penjualan/create`) → Pilih *Pelanggan Umum*, pelanggan terdaftar, atau **`+ Pelanggan Baru`** secara *inline* → Tambahkan baris material unik (`distinct`) & `jumlah` → Centang *"Perlu Pengiriman?"* & isi `biaya_pengiriman` bila diantar → Pilih `metode_bayar`, `status_pembayaran` (`Lunas`/`Belum Lunas`), & `tanggal_lunas` → Simpan (stok terpotong atomik) → Di halaman detail (`/penjualan/{id}`), pengguna dapat mengunduh **Nota Penjualan PDF**, melanjutkan **`+ Jadwalkan Pengiriman`**, mengubah status pelunasan, atau khusus `Superadmin` mengklik **`Batalkan Transaksi`** untuk mengembalikan stok dan membatalkan jadwal kirim aktif terkait.
+
+```mermaid
+flowchart TD
+    Start(["Buka /penjualan & klik + Transaksi Baru"]) --> FormPOS["Buka /penjualan/create"]
+    FormPOS --> ModePlg{"Mode pelanggan?"}
+    ModePlg -->|"Pelanggan Umum"| SetUmum["Biarkan pelanggan_id kosong"]
+    ModePlg -->|"Pilih Terdaftar"| SetAda["Pilih pelanggan dari dropdown"]
+    ModePlg -->|"Pelanggan Baru"| SetBaru["Isi nama_pelanggan_baru, telepon, alamat inline"]
+
+    SetUmum --> PilihItem["Tambah baris material unik & jumlah"]
+    SetAda --> PilihItem
+    SetBaru --> PilihItem
+
+    PilihItem --> OpsiKirim{"Centang Perlu Pengiriman?"}
+    OpsiKirim -->|"Ya"| IsiOngkir["Isi biaya_pengiriman >= 0"]
+    OpsiKirim -->|"Tidak"| NolOngkir["biaya_pengiriman = 0"]
+
+    IsiOngkir --> IsiBayar["Pilih metode_bayar, status Lunas/Belum Lunas, tanggal_lunas"]
+    NolOngkir --> IsiBayar
+    IsiBayar --> SimpanPOS["Klik Simpan Transaksi"]
+
+    SimpanPOS --> ValPOS{"Material distinct & stok mencukupi?"}
+    ValPOS -->|"Gagal"| BalikForm["Kembali ke form dengan error & pertahankan old input"]
+    ValPOS -->|"Valid"| DeductPOS["Buat TRX-XXXXXX, simpan D5/D6, potong stok atomik"]
+    DeductPOS --> DetailPOS["Buka /penjualan/id Halaman Detail"]
+
+    DetailPOS --> AksiPOS{"Aksi lanjutan pada Detail?"}
+    AksiPOS -->|"Unduh Nota PDF"| PDFPOS["Unduh Nota Penjualan PDF"]
+    AksiPOS -->|"Klik + Jadwalkan Pengiriman"| GoKirim["Lanjut ke /pengiriman/create jika perlu kirim & belum terjadwal"]
+    AksiPOS -->|"Belum Lunas -> Tandai Lunas"| ModalLunas["Modal Konfirmasi + tanggal_lunas <= hari ini -> Lunas"]
+    AksiPOS -->|"Lunas -> Belum Lunas"| CekRev{"Peran Superadmin?"}
+    CekRev -->|"Admin"| BlokRev["Tombol terkunci / HTTP 403"]
+    CekRev -->|"Superadmin"| ModalRev["Modal Konfirmasi -> Belum Lunas & tanggal_lunas NULL"]
+    AksiPOS -->|"Batalkan Transaksi"| CekBatal{"Peran Superadmin?"}
+    CekBatal -->|"Ya"| ModalBatal["Modal Konfirmasi -> Status Dibatalkan, pulihkan stok & batalkan jadwal D9"]
+    CekBatal -->|"Tidak"| BlokBatal["Menu tidak tampil / HTTP 403"]
+```
+
+### 4.3.3 Pesanan Paket Borongan (`FR-02`)
+Buka **Pesanan Borongan** (`/borongan`) → Klik **`+ Pesanan Borongan`** (`/borongan/create`) → Pilih pelanggan atau **`+ Pelanggan Baru`** (wajib diisi) → Isi `tanggal_mulai` (`>= hari ini`), `tanggal_target` (`>= tanggal_mulai`), `lokasi_proyek`, `biaya_jasa`, `biaya_pengiriman`, pembayaran (`metode_bayar`, `status_pembayaran`, `tanggal_lunas`), dan alokasi material unik (`distinct`) → Simpan (status proyek `Menunggu`, stok terpotong atomik) → Di halaman detail (`/borongan/{id}`), jalankan **`+ Jadwalkan Pengiriman`**, unduh **Nota Borongan PDF**, kelola pelunasan, majukan status (`Menunggu → Berjalan` oleh `Admin`/`Superadmin`, verifikasi **`Selesai`** khusus `Superadmin`), atau khusus `Superadmin` klik **`Batalkan Borongan`** saat masih `Menunggu`/`Berjalan`.
+
+```mermaid
+flowchart TD
+    Start(["Buka /borongan & klik + Pesanan Borongan"]) --> FormBrn["Buka /borongan/create"]
+    FormBrn --> PilihPlg["Pilih pelanggan terdaftar atau tambah Pelanggan Baru wajib"]
+    PilihPlg --> IsiJadwalBrn["Isi tanggal_mulai, tanggal_target, lokasi_proyek"]
+    IsiJadwalBrn --> IsiBiaya["Isi biaya_jasa, biaya_pengiriman, pembayaran & material distinct"]
+    IsiBiaya --> SimpanBrn["Klik Simpan Pesanan Borongan"]
+
+    SimpanBrn --> ValBrn{"Validasi tanggal, pelanggan, distinct & stok lolos?"}
+    ValBrn -->|"Gagal"| ErrBrn["Kembali ke form dengan error & pertahankan old input"]
+    ValBrn -->|"Valid"| SaveBrn["Buat BRN-XXXXXX status Menunggu, simpan D7/D8, potong stok atomik"]
+    SaveBrn --> DetailBrn["Buka /borongan/id Halaman Detail"]
+
+    DetailBrn --> AksiBrn{"Aksi pada Detail Borongan?"}
+    AksiBrn -->|"Unduh Nota PDF"| PDFBrn["Unduh Nota Borongan PDF"]
+    AksiBrn -->|"Klik + Jadwalkan Pengiriman"| LinkKirim["Lanjut ke /pengiriman/create jika Menunggu/Berjalan & belum terjadwal"]
+    AksiBrn -->|"Kelola Pembayaran"| BayarBrn["Lunas oleh Admin/Superadmin; revert Lunas khusus Superadmin"]
+    AksiBrn -->|"Ubah Status Proyek"| TargetSt{"Status target?"}
+    TargetSt -->|"Berjalan"| ModalJalan["Modal Konfirmasi oleh Admin/Superadmin -> Berjalan"]
+    TargetSt -->|"Selesai"| CekSupSelesai{"Peran Superadmin?"}
+    CekSupSelesai -->|"Admin"| BlokSelesai["Tidak diizinkan / HTTP 403"]
+    CekSupSelesai -->|"Superadmin"| ModalSelesai["Modal Konfirmasi -> Terkunci Selesai & tampil link Proses Gaji"]
+    AksiBrn -->|"Batalkan Borongan saat Menunggu/Berjalan"| CekSupBatal{"Peran Superadmin?"}
+    CekSupBatal -->|"Ya"| ModalBatalBrn["Modal Konfirmasi -> Status proyek & bayar Dibatalkan, pulihkan stok & batalkan jadwal"]
+    CekSupBatal -->|"Tidak"| BlokBatalBrn["Menu tidak tampil / HTTP 403"]
+```
+
+### 4.3.4 Penjadwalan Pengiriman (`FR-03`)
+Buka **Jadwal Pengiriman** (`/pengiriman`) dan klik **`+ Jadwalkan Pengiriman`** (atau masuk dari tombol `+ Jadwalkan Pengiriman` di detail POS/Borongan) → Pilih jenis referensi (*Borongan* berstatus `Menunggu`/`Berjalan` atau *POS* beropsi `perlu_pengiriman = true` yang belum memiliki jadwal aktif) → Alamat dan `biaya_pengiriman` (*read-only*) terisi otomatis → Isi `tanggal_kirim` (`>= hari ini`) dan `jam_kirim` (`>= jam sekarang` bila hari ini) → Sistem mengecek bentrok 2 tingkat (jam sama persis diblokir mutlak; selisih `<= 1` jam meminta centang konfirmasi dan direkam pada `catatan_bentrok`) → Pada daftar `/pengiriman`, jalankan status maju **`Mulai Kirim → Tandai Selesai`**, atau **`Batalkan`** khusus `Superadmin` agar pesanan dapat dijadwalkan ulang.
+
+```mermaid
+flowchart TD
+    Start(["Buka /pengiriman & klik + Jadwalkan Pengiriman"]) --> FormKirim["Buka /pengiriman/create atau preselect dari Detail POS/Borongan"]
+    FormKirim --> PilihRef["Pilih Jenis Pesanan & Referensi aktif yang belum terjadwal"]
+    PilihRef --> AutoFill["Sistem tampilkan biaya_pengiriman read-only & isi alamat default"]
+    AutoFill --> IsiWaktu["Isi alamat_pengiriman, tanggal_kirim & jam_kirim"]
+    IsiWaktu --> SubmitKirim["Klik Simpan Jadwal"]
+
+    SubmitKirim --> ValWaktu{"Tanggal >= hari ini & jam hari ini >= sekarang?"}
+    ValWaktu -->|"Tidak"| ErrWaktu["Kembali ke form dengan error waktu tidak valid"]
+    ValWaktu -->|"Ya"| CekBentrok{"Cek bentrok jadwal aktif pada tanggal yang sama"}
+
+    CekBentrok -->|"Selisih 0 menit jam sama persis"| BlokBentrok["Blokir Mutlak & tampilkan detail jadwal bentrok"]
+    CekBentrok -->|"Selisih <= 60 menit belum dicentang"| WarnBentrok["Tampilkan banner peringatan & checkbox confirm_buffer_warning"]
+    WarnBentrok -->|"Centang konfirmasi & submit ulang"| SaveKirim["Buat JDW-XXXXXX Terjadwal & simpan catatan_bentrok maks 255 karakter"]
+    CekBentrok -->|"Tidak ada bentrok"| SaveKirim
+
+    SaveKirim --> IndexKirim["Buka Daftar /pengiriman"]
+    IndexKirim --> AksiKirim{"Aksi pada baris jadwal?"}
+    AksiKirim -->|"Status Terjadwal -> Mulai Kirim"| ModalKirim["Modal Konfirmasi -> Status Dikirim"]
+    AksiKirim -->|"Status Dikirim -> Tandai Selesai"| ModalTuntas["Modal Konfirmasi -> Status Selesai terkunci"]
+    AksiKirim -->|"Status Terjadwal/Dikirim -> Batalkan"| CekBatalKrm{"Peran Superadmin?"}
+    CekBatalKrm -->|"Ya"| ModalBatalKrm["Modal Konfirmasi -> Status Dibatalkan terkunci & order bisa dijadwalkan ulang"]
+    CekBatalKrm -->|"Tidak"| SembunyiBatal["Tombol Batalkan tidak tampil / HTTP 403"]
+```
+
+### 4.3.5 Penggajian Tukang (`FR-04`, Khusus `Superadmin`)
+Hanya dapat diakses oleh **`Superadmin`** (`/penggajian`; `Admin` ditolak `403`) → Pilih proyek borongan berstatus **`Selesai`** dan `tanggal_diproses` (`<= hari ini`) → Tambahkan satu atau beberapa tukang berstatus **`Aktif`** (`distinct`), `total_gaji` manual, `status_bayar`, `tanggal_dibayar` (`>= tanggal_diproses` dan `<= hari ini`), serta `catatan` opsional → Simpan slip `GAJ-XXXXXX` → Pada tabel rekap di kanan, slip berstatus `Belum Dibayar` dapat diubah melalui **`Ubah Nominal`** (edit `total_gaji` & `catatan`) atau dilunasi via **`Tandai Dibayar`** hingga terkunci permanen dan siap diunduh sebagai **Slip Gaji PDF**.
+
+```mermaid
+flowchart TD
+    Start(["Buka menu Verifikasi & Gaji Tukang /penggajian"]) --> CekRoleGaji{"Peran Superadmin?"}
+    CekRoleGaji -->|"Admin"| BlokGaji["Ditolak HTTP 403 Forbidden"]
+    CekRoleGaji -->|"Superadmin"| HalamanGaji["Tampil Form Input Gaji di kiri & Rekap Slip di kanan"]
+
+    HalamanGaji --> PilihProyek["Pilih Proyek Borongan status Selesai & tanggal_diproses <= hari ini"]
+    PilihProyek --> TambahTukang["Tambah baris Tukang Aktif, total_gaji, status_bayar, tanggal_dibayar, catatan"]
+    TambahTukang --> SubmitGaji["Klik Simpan Penggajian Tukang"]
+
+    SubmitGaji --> ValGaji{"Proyek Selesai, tukang Aktif & distinct, belum duplikat, tanggal valid?"}
+    ValGaji -->|"Gagal"| ErrGaji["Kembali dengan galat validasi & pertahankan old input"]
+    ValGaji -->|"Valid"| SaveGaji["Simpan slip GAJ-XXXXXX ke D10"]
+
+    SaveGaji --> RekapGaji["Lihat Kartu Total Belum Dibayar & Tabel Rekap di /penggajian"]
+    RekapGaji --> FilterBayar["Filter status_bayar Semua / Belum Dibayar / Dibayar"]
+    FilterBayar --> AksiSlip{"Aksi pada baris slip?"}
+
+    AksiSlip -->|"Klik Slip PDF"| PDFSlip["Unduh Slip Gaji PDF individual"]
+    AksiSlip -->|"Status Belum Dibayar: Ubah Nominal"| EditInline["Buka form inline ubah total_gaji & catatan lalu Simpan"]
+    EditInline --> SimpanEdit["Perbarui nominal selama belum berstatus Dibayar"]
+    AksiSlip -->|"Status Belum Dibayar: Tandai Dibayar"| PilihTgl["Pilih tanggal_dibayar >= tanggal_diproses & <= hari ini"]
+    PilihTgl --> ModalDibayar["Modal Konfirmasi -> Status Dibayar terkunci permanen & masuk laporan"]
+```
+
+### 4.3.6 Pengadaan & Pemantauan Stok (`FR-05`)
+Sistem menampilkan jumlah item stok kritis (`stok_sisa <= batas_minimum`) pada *badge sidebar*, *Dashboard*, dan panel peringatan `/pengadaan` → Klik **`+ Buat Pengadaan Stok Kritis`** (`/pengadaan/create?kritis=1`, otomatis mengisi baris item kritis dan tiap baris dapat dihapus menyesuaikan supplier) atau **`+ Buat Pengadaan Baru`** → Pilih `Supplier`, `tanggal_pesan` (`<= hari ini`), & baris material unik (`distinct`) → Simpan sebagai `PGD-XXXXXX` berstatus `Dipesan` → Pada detail (`/pengadaan/{id}`), cetak **Daftar Pesanan PDF**, klik **`Konfirmasi Barang Diterima (+ Stok)`** (menambah stok, memperbarui `harga_beli`, & memberi peringatan bila `harga_beli > harga_jual`), atau khusus `Superadmin` klik **`Batalkan Pengadaan`** selama berstatus `Dipesan`.
+
+```mermaid
+flowchart TD
+    Monitor(["Pantau Stok Kritis di Sidebar / Dashboard / Halaman Pengadaan"]) --> CekKritis{"Ada material stok_sisa <= batas_minimum?"}
+    CekKritis -->|"Ya"| PilihBuat{"Cara buat pesanan pengadaan?"}
+    CekKritis -->|"Tidak"| BuatBaru["Klik + Buat Pengadaan Baru di /pengadaan/create"]
+
+    PilihBuat -->|"Otomatis"| BuatKritis["Klik + Buat Pengadaan Stok Kritis /pengadaan/create?kritis=1"]
+    PilihBuat -->|"Manual"| BuatBaru
+    BuatKritis --> SesuaiBaris["Tampil daftar material kritis otomatis; hapus atau tambah baris sesuai supplier"]
+    BuatBaru --> PilihSup["Pilih Supplier, tanggal_pesan <= hari ini, & material distinct"]
+    SesuaiBaris --> PilihSup
+
+    PilihSup --> SubmitPgd["Klik Simpan Pesanan"]
+    SubmitPgd --> ValPgd{"Validasi supplier, tanggal_pesan & distinct lolos?"}
+    ValPgd -->|"Gagal"| ErrPgd["Kembali ke form dengan galat & pertahankan old input"]
+    ValPgd -->|"Valid"| SavePgd["Buat PGD-XXXXXX status Dipesan, simpan D11/D12"]
+    SavePgd --> DetailPgd["Buka /pengadaan/id Halaman Detail"]
+
+    DetailPgd --> AksiPgd{"Aksi pada Detail Pengadaan?"}
+    AksiPgd -->|"Unduh Daftar Pesanan PDF"| PDFPgd["Unduh Daftar Pesanan Pengadaan Bahan Baku PDF"]
+    AksiPgd -->|"Status Dipesan: Konfirmasi Barang Diterima"| ModalTerima["Modal Konfirmasi -> Lock D11 & D2, status Diterima, tanggal_terima = hari ini, + stok"]
+    ModalTerima --> CekMargin{"harga_beli > harga_jual?"}
+    CekMargin -->|"Ya"| WarnMargin["Tampilkan Peringatan Margin Negatif agar harga jual ditinjau"]
+    CekMargin -->|"Tidak"| SuksesTerima["Tampilkan notifikasi stok bertambah"]
+    AksiPgd -->|"Status Dipesan: Batalkan Pengadaan"| CekSupPgd{"Peran Superadmin?"}
+    CekSupPgd -->|"Ya"| ModalBatalPgd["Modal Konfirmasi -> Status Dibatalkan & terkunci"]
+    CekSupPgd -->|"Tidak"| BlokBatalPgd["Tombol tidak tampil / HTTP 403"]
+```
+
+### 4.3.7 Pelaporan Operasional (`FR-06`, Khusus `Superadmin`)
+Hanya dapat diakses oleh **`Superadmin`** (`/laporan`; `Admin` ditolak `403`) → Pilih rentang `Dari Tanggal` dan `Sampai Tanggal` (*default* awal bulan s.d. hari ini) → Klik **`Tampilkan`** → Sistem memvalidasi `sampai >= dari` lalu menampilkan 4 kartu KPI dan 4 tabel rekap (*Penjualan & Borongan Lunas*, *Sisa Stok Material*, *Pengadaan Bahan Diterima*, dan *Penggajian Tukang Dibayar*) → Klik **`Unduh Laporan PDF`** untuk mengekspor dokumen PDF periode tersebut.
+
+```mermaid
+flowchart TD
+    Start(["Buka menu Laporan Operasional /laporan"]) --> CekRoleLap{"Peran Superadmin?"}
+    CekRoleLap -->|"Admin"| BlokLap["Ditolak HTTP 403 Forbidden"]
+    CekRoleLap -->|"Superadmin"| FilterTgl["Isi Dari Tanggal & Sampai Tanggal lalu klik Tampilkan"]
+
+    FilterTgl --> ValTgl{"Sampai Tanggal >= Dari Tanggal?"}
+    ValTgl -->|"Tidak"| ErrTgl["Tampilkan pesan galat validasi rentang tanggal"]
+    ValTgl -->|"Ya"| HitungLap["Query berbasis kas tanggal_lunas, tanggal_terima, tanggal_dibayar & stok material"]
+
+    HitungLap --> TampilLap["Tampilkan 4 Kartu KPI & 4 Tabel Rekap Web"]
+    TampilLap --> KlikPDF{"Klik Unduh Laporan PDF?"}
+    KlikPDF -->|"Ya"| PDFLap["Render & unduh laporan-operasional-dari-sd-sampai.pdf"]
+    KlikPDF -->|"Tidak"| UbahFilter["Ubah filter periode untuk peninjauan ulang"]
+```
 
 ## 4.4 Aksesibilitas (WCAG 2.1 Level AA)
 Kontras tinggi teks `Slate-900`/`White`, struktur semantik HTML5 (`<aside>`, `<nav>`, `<header>`, `<main>`, `<section>`, `<thead>`/`<tbody>`), dialog konfirmasi global dengan `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, penutupan via tombol `Escape`, serta `aria-label` pada tombol menu mobile dan `<label>` eksplisit pada setiap input.
