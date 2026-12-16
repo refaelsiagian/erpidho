@@ -1386,23 +1386,50 @@ Sistem ERPIDHO diimplementasikan menggunakan **PHP 8.5**, *framework* **Laravel 
 # PERANCANGAN ANTARMUKA
 
 ## 4.1 Ruang Lingkup dan Kebutuhan Antarmuka
-Antarmuka **ERPIDHO** dirancang sebagai *Responsive Web Application* yang mencakup 6 kelompok modul antarmuka:
-1. **Autentikasi & Data Master (`FR-01`):** Login berbasis `username` (kotak akun demo otomatis disembunyikan pada mode *production* via `@if (app()->isLocal())`) serta pengelolaan `Material`, `Pelanggan`, `Karyawan Tukang`, `Supplier`, dan `Pengguna Sistem`.
-2. **Penjualan Langsung (POS) & Pesanan Paket Borongan (`FR-02`):** Form dinamis multi-item (`distinct`), halaman detail, kontrol status proyek/pembayaran, tombol pembatalan khusus `Superadmin`, dan unduh Nota PDF.
-3. **Penjadwalan Pengiriman (`FR-03`):** Daftar jadwal, form penjadwalan dengan deteksi bentrok waktu, kontrol status bertahap, dan tombol pembatalan khusus `Superadmin`.
-4. **Penggajian Tukang (`FR-04`):** Halaman khusus `Superadmin` untuk input gaji tukang aktif pada proyek berstatus `Selesai`, edit nominal/catatan selama `Belum Dibayar`, konfirmasi pembayaran (`Dibayar`), dan cetak Slip Gaji PDF.
-5. **Pengadaan & Pemantauan Stok (`FR-05`):** Panel peringatan stok kritis, tombol *pre-fill* otomatis stok kritis, konfirmasi barang diterima (+ stok & update harga beli), pembatalan PO `Dipesan` khusus `Superadmin`, serta PDF Daftar Pesanan Bahan.
-6. **Dashboard & Pelaporan Operasional (`FR-06`):** Ringkasan KPI harian pada Dashboard, filter periode laporan (`sampai >= dari`), 4 tabel rekap lengkap, dan ekspor Laporan Operasional PDF.
+Antarmuka Sistem Informasi Enterprise **ERPIDHO** dirancang sebagai **Aplikasi Web Responsif (*Responsive Web Application*)** untuk mendukung operasional harian Usaha Ridho Gipsum, baik melalui komputer kasir di toko maupun *smartphone* pengelola saat berada di lapangan. Berdasarkan pemetaan area fungsional pada Bab II dan kebutuhan fungsional (`FR-01`–`FR-06`) pada Bab III, ruang lingkup antarmuka mencakup enam kelompok modul berikut:
+
+1. **Autentikasi & Data Master (`FR-01`):** Halaman masuk (*login*) berbasis `username` dan kata sandi (dengan kotak akun demo otomatis disembunyikan di luar lingkungan lokal via `@if (app()->isLocal())`) serta manajemen data master *Material* (`BRG-XXXX`), *Pelanggan* (`PLG-XXXX`), *Karyawan Tukang* (`TKG-XXX`), *Supplier* (`SUP-XXX`), dan *Pengguna Sistem* (`USR-XXX`). Peran `Superadmin` memiliki akses CRUD penuh, sedangkan `Admin` mengelola `Pelanggan` dan mengakses daftar `Material` secara *read-only*.
+2. **Penjualan Langsung (POS) & Pesanan Paket Borongan (`FR-02`):** Antarmuka pencatatan transaksi pembelian material eceran (`TRX-XXXXXX`) dan pesanan paket proyek pemasangan borongan (`BRN-XXXXXX`, mencakup material, `biaya_jasa`, dan `biaya_pengiriman`), form dinamis multi-item (`distinct`), halaman detail untuk pembaruan status pelunasan dan progres proyek, fitur pembatalan non-destruktif (`Dibatalkan`) khusus `Superadmin`, serta pengunduhan Nota PDF.
+3. **Penjadwalan Pengiriman (`FR-03`):** Antarmuka pembuatan jadwal antar barang/tukang (`JDW-XXXXXX`) dari transaksi POS beropsi antar atau pesanan borongan aktif, lengkap dengan deteksi bentrok waktu dua tingkat, pembaruan status pengiriman bertahap (`Terjadwal → Dikirim → Selesai`), serta pembatalan jadwal khusus `Superadmin`.
+4. **Penggajian Tukang (`FR-04`):** Antarmuka khusus `Superadmin` (`/penggajian`) untuk menugaskan tukang berstatus `Aktif` secara langsung pada proyek borongan yang **telah diverifikasi berstatus `Selesai`**, mengisi nominal `total_gaji` manual dan `catatan` opsional, mengoreksi nominal gaji via **`Ubah Nominal`** selama berstatus `Belum Dibayar`, mengonfirmasi pembayaran (`Dibayar` dengan validasi kronologis `tanggal_dibayar >= tanggal_diproses`), dan mengunduh Slip Gaji PDF individual.
+5. **Pengadaan Bahan & Pemantauan Stok (`FR-05`):** Antarmuka pemantauan peringatan dini batas stok minimum (*reorder point*), pengadaan bahan baku ke `Supplier` (`/pengadaan`) dengan tombol pintas *pre-fill* stok kritis, konfirmasi barang diterima (+ stok atomik dan pembaruan `harga_beli` beserta peringatan margin negatif), pembatalan PO `Dipesan` khusus `Superadmin`, serta ekspor PDF Daftar Pesanan Bahan.
+6. **Dashboard & Pelaporan Operasional (`FR-06`):** Antarmuka ringkasan KPI harian pada `/dashboard`, filter periode tanggal pada `/laporan` (`sampai >= dari`), 4 kartu KPI utama, 4 tabel rekap berbasis kas & realisasi (*Penjualan & Borongan Lunas*, *Sisa Stok Material*, *Pengadaan Bahan Diterima*, dan *Penggajian Tukang Dibayar*), serta ekspor Laporan Operasional PDF.
+
+Sesuai batasan ruang lingkup proyek pada Bab I (Bagian 1.3), antarmuka **tidak** mencakup aplikasi *mobile native* (Android APK / iOS), absensi digital/cuti/lembur karyawan toko, maupun modul otomasi pemasaran (*marketing automation* / promosi).
 
 ## 4.2 Sistem Desain dan Standar Visual
-1. **Tipografi & Hierarki:** Font web **Instrument Sans** (400–700) + `font-mono` untuk seluruh kode referensi sistem (`USR-`, `BRG-`, `PLG-`, `TKG-`, `SUP-`, `TRX-`, `BRN-`, `JDW-`, `GAJ-`, `PGD-`), serta font PDF **DejaVu Sans**.
-2. **Palet Warna & Makna Semantik (*Badge*):**
-   - **Navigasi & Latar:** *Sidebar* `Slate-900` (`#0F172A`), latar konten `Slate-50` (`#F8FAFC`), kartu `White` (`#FFFFFF`), aksen utama `Amber-500` (`#F59E0B`).
-   - **Hijau (*Emerald*):** Status tuntas/aman (`Lunas`, `Selesai`, `Diterima`, `Dibayar`, `Stok Aman`, `Aktif`).
-   - **Kuning (*Amber*):** Status menunggu/tertunda (`Menunggu`, `Belum Lunas`, `Terjadwal`, `Dipesan`, `Belum Dibayar`).
-   - **Biru (*Sky*):** Status berjalan (`Berjalan`, `Dikirim`).
-   - **Merah (*Rose*):** Peringatan kritis atau status dibatalkan/destruktif (`Stok Kritis`, `Dibatalkan`, tombol `Hapus` / `Batalkan`).
-3. **Responsivitas:** *Sidebar* permanen di desktop (`lg`) dan *slide-over drawer* di mobile dengan tombol cepat `+ Kasir (POS)` dan `+ Borongan`.
+Sistem desain antarmuka ERPIDHO dibangun menggunakan **Tailwind CSS v4** dan **Alpine.js** agar ringan dijalankan pada perangkat dengan kapasitas RAM minimal 2 GB tanpa mengorbankan keterbacaan data maupun kecepatan interaksi.
+
+1. **Tipografi dan Hierarki Data:**
+   - **Antarmuka Web:** Menggunakan jenis huruf utama **`Instrument Sans`** (bobot `400`, `500`, `600`, dan `700`) untuk kejelasan label formulir, nama material, dan nominal transaksi, dipadukan dengan font *monospace* (`font-mono`) pada seluruh kode referensi sistem (`USR-`, `BRG-`, `PLG-`, `TKG-`, `SUP-`, `TRX-`, `BRN-`, `JDW-`, `GAJ-`, `PGD-`).
+   - **Dokumen Cetak PDF:** Menggunakan font **`DejaVu Sans`** pada templat *DomPDF* (`resources/views/pdf/layout.blade.php`) agar format mata uang Rupiah (`Rp`) dan bingkai tabel tercetak konsisten di semua sistem operasi.
+   - **Hierarki Informasi:** Judul halaman diletakkan pada *header* atas (`sticky top-0`) bersama tombol aksi cepat, diikuti oleh *grid* kartu ringkasan KPI di bagian atas, bilah pencarian/filter di tengah, dan tabel data maupun formulir terstruktur di area utama.
+2. **Palet Warna dan Makna Semantik (*Badge*):**
+   - **Navigasi & Latar:** *Sidebar* gelap **`Slate-900` (`#0F172A`)** dipadukan dengan latar konten netral **`Slate-50` (`#F8FAFC`)** dan kartu konten **`White` (`#FFFFFF`)** berbatas garis tipis `Slate-200` untuk menjaga keterbacaan kontras tinggi.
+   - **Warna Aksen Utama:** **`Amber-500` (`#F59E0B`)** digunakan sebagai identitas merek (*badge* logo `RG`), penanda menu aktif pada *sidebar*, serta tombol aksi utama (*Call-to-Action*).
+   - **Warna Status Semantik (`components/badge.blade.php`):**
+     - **Hijau (*Emerald*):** Status tuntas atau kondisi aman (`Lunas`, `Selesai`, `Diterima`, `Dibayar`, `Stok Aman`, `Aktif`).
+     - **Kuning (*Amber*):** Status menunggu atau kewajiban tertunda (`Menunggu`, `Belum Lunas`, `Terjadwal`, `Dipesan`, `Belum Dibayar`).
+     - **Biru (*Sky*):** Status aktivitas sedang berjalan (`Berjalan`, `Dikirim` / *Dalam Pengiriman*).
+     - **Merah (*Rose*):** Peringatan stok kritis (`Stok Kritis`), status pembatalan permanen (`Dibatalkan`), maupun tombol aksi destruktif (`Hapus` / `Batalkan`).
+3. **Dashboarding dan Responsivitas:**
+   - Pada layar *desktop* (`lg`), bilah navigasi samping tampil permanen di sisi kiri dengan pengelompokan menu berdasarkan peran (`Utama`, `Penjualan & Operasional`, `Data Master`, dan bagian **`Khusus Superadmin`**), disertai tombol *header* `+ Transaksi Kasir` dan `+ Pesanan Borongan`.
+   - Pada layar *smartphone*, navigasi bertransformasi menjadi *slide-over drawer* melalui tombol menu di kiri atas, disertai dua tombol akses cepat **`+ Kasir (POS)`** dan **`+ Borongan`** tepat di puncak *Dashboard* agar mudah dijangkau pengelola saat berada di lapangan.
+
+> **[Ruang Screenshot 4.2a — Halaman Login Aplikasi (`GET /login`)]**
+> *(Tempel tangkapan layar di sini)*
+> - **Kondisi Tampilan:** Halaman masuk menampilkan logo `RG`, input `username`, `password`, opsi *Ingat saya*, serta kotak demo lokal (`superadmin` / `admin`).
+> - **Saran Keterangan:** *Tampilan Halaman Login ERPIDHO.*
+
+> **[Ruang Screenshot 4.2b — Halaman Dashboard `Superadmin` Versi Desktop (`GET /dashboard`)]**
+> *(Tempel tangkapan layar di sini)*
+> - **Kondisi Tampilan:** Login sebagai `superadmin` pada layar desktop memperlihatkan *sidebar* `Slate-900` lengkap, tombol cepat `+ Transaksi Kasir` & `+ Pesanan Borongan`, 4 kartu KPI (*Pemasukan Lunas Hari Ini* + *Piutang Belum Lunas*, *Peringatan Stok Minimum* beserta *badge* merah di *sidebar*, *Proyek Borongan Aktif*, *Gaji Tukang Belum Dibayar*), daftar *Peringatan Dini Stok Minimum*, *Jadwal Pengiriman Terdekat*, dan *Transaksi Penjualan Langsung Terbaru*.
+> - **Saran Keterangan:** *Tampilan Dashboard Operasional Peran Superadmin (Desktop).*
+
+> **[Ruang Screenshot 4.2c — Halaman Dashboard Versi Mobile (~390px)]**
+> *(Tempel tangkapan layar di sini)*
+> - **Kondisi Tampilan:** Mode *device toolbar* ~390px pada Chrome DevTools memperlihatkan tombol cepat `+ Kasir (POS)` & `+ Borongan` di bagian atas serta tampilan *slide-over drawer* navigasi *mobile*.
+> - **Saran Keterangan:** *Tampilan Responsif Dashboard ERPIDHO pada Layar Smartphone.*
 
 ## 4.3 User Flow Proses Bisnis Utama
 
@@ -1972,37 +1999,136 @@ flowchart TD
                               | [Tidak] -------------------------------------------------------------+
 ```
 
-## 4.4 Aksesibilitas (WCAG 2.1 Level AA)
-Kontras tinggi teks `Slate-900`/`White`, struktur semantik HTML5 (`<aside>`, `<nav>`, `<header>`, `<main>`, `<section>`, `<thead>`/`<tbody>`), dialog konfirmasi global dengan `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, penutupan via tombol `Escape`, serta `aria-label` pada tombol menu mobile dan `<label>` eksplisit pada setiap input.
+> **[Ruang Screenshot 4.3a — Halaman Detail Pesanan Borongan (`GET /borongan/{id}`)]**
+> *(Tempel tangkapan layar di sini)*
+> - **Kondisi Tampilan:** Buka detail proyek aktif `BRN-000002` sebagai `superadmin` untuk memperlihatkan alur kontrol lengkap pada satu layar: rincian material, panel *Status Pembayaran*, panel *Status Proyek* (dengan pilihan *Selesai (Verifikasi)* khusus `Superadmin`), panel merah *Pembatalan Borongan*, panel *Jadwal Pengiriman*, tautan `+ Jadwalkan Pengiriman` (jika belum ada jadwal aktif), dan tombol `Unduh Nota PDF`.
+> - **Saran Keterangan:** *Antarmuka Detail Pesanan Borongan dan Kontrol Status Berjenjang.*
+
+> **[Ruang Screenshot 4.3b — Perbedaan Navigasi & Pembatasan Menu Peran `Admin` (`GET /dashboard`)]**
+> *(Tempel tangkapan layar di sini)*
+> - **Kondisi Tampilan:** Login sebagai `admin` untuk memperlihatkan bahwa kelompok menu `Khusus Superadmin` (*Verifikasi & Gaji Tukang*, *Laporan Operasional*) dan master sensitif (*Karyawan Tukang*, *Supplier*, *Pengguna Sistem*) otomatis disembunyikan, serta kartu ke-4 Dashboard berubah menjadi *Pengadaan Dalam Proses*.
+> - **Saran Keterangan:** *Tampilan Dashboard dan Sidebar Terbatas untuk Peran Admin.*
+
+## 4.4 Aksesibilitas (Kepatuhan Standar WCAG 2.1 Level AA)
+Implementasi antarmuka **ERPIDHO** memperhatikan prinsip aksesibilitas web standar **WCAG 2.1 Level AA** (*Perceivable, Operable, Understandable, Robust*) melalui empat praktik utama:
+
+1. **Kontras Warna (*Contrast Ratio*):** Penggunaan teks gelap `Slate-900`/`Slate-700` di atas latar cerah `White`/`Slate-50`, serta pasangan warna kontras tinggi pada tombol aksi utama (`Slate-950` di atas `Amber-500`, `White` di atas `Emerald-600`, `Sky-600`, `Rose-600`, dan `Slate-900`) agar seluruh tulisan tetap terbaca jelas bahkan di bawah pencahayaan luar ruangan saat pengelola mengakses aplikasi melalui *smartphone* di lokasi proyek.
+2. **Struktur Semantik HTML5:** Seluruh templat Blade menyusun hierarki dokumen menggunakan elemen semantik standar (`<aside>`, `<nav>`, `<header>`, `<main>`, `<section>`), serta memisahkan kepala dan isi tabel dengan `<thead>`, `<tbody>`, dan `<tfoot>` agar mudah dinavigasi oleh pembaca layar maupun *assistive technology*.
+3. **Aksesibilitas Dialog Modal & Navigasi *Keyboard*:**
+   - Modal konfirmasi global pada [layouts/app.blade.php](../resources/views/layouts/app.blade.php) dilengkapi atribut ARIA `role="dialog"`, `aria-modal="true"`, dan `aria-labelledby="confirm-modal-title"`.
+   - Pengguna dapat menutup modal secara fleksibel melalui tombol **Batal**, mengklik area *backdrop* di luar dialog (`@click.outside`), atau menekan tombol **`Escape`** pada *keyboard* (`@keydown.escape.window`).
+   - Tombol pengendali laci navigasi pada tampilan *mobile* memiliki atribut `aria-label="Buka menu"` dan `aria-label="Tutup menu"`.
+4. **Keterhubungan Label & Umpan Balik Kesalahan (*Error Feedback*):** Setiap kolom *input* dan *select* form memiliki `<label>` eksplisit yang jelas, sedangkan pesan kegagalan validasi (`$errors->any()`), peringatan (*warning*), maupun konfirmasi berhasil (*success*) ditampilkan pada *banner* notifikasi terstruktur di bagian atas area konten dalam bahasa Indonesia yang spesifik dan mudah ditindaklanjuti.
 
 ## 4.5 Komponen UI yang Digunakan dalam Pengembangan ERP
-1. **Navbar & Responsive Sidebar** (`layouts/app.blade.php`) dengan *badge* stok kritis dan indikator peran (`Superadmin` / `Admin`).
-2. **Summary Stat Cards** 4 kolom pada Dashboard & Laporan.
-3. **Data Tables & Filter Bar** responsif dengan pencarian, filter status, dan paginasi Laravel.
-4. **Dynamic Multi-Item Form (Alpine.js)** pada POS, Borongan, Pengadaan, dan Penggajian (termasuk form inline edit nominal gaji).
-5. **Status Badges (`components/badge.blade.php`) & Alert Banners**.
-6. **Global Confirmation Modal** (`app.blade.php` & `resources/js/app.js`).
-7. **PDF Document Templates** (`resources/views/pdf/*.blade.php`).
+Seluruh antarmuka sistem dibangun secara modular menggunakan **Laravel Blade Components** dan **Alpine.js** agar konsisten di semua modul:
 
-## 4.6 Desain Antarmuka Modul CRM (Pelanggan & Layanan Pesanan)
-- **Antarmuka:** Halaman `/pelanggans` (`PLG-XXXX`, pencarian cepat, CRUD) terintegrasi dengan form POS dan Borongan.
-- **Inovasi:** *Inline Quick-Create Pelanggan* langsung di layar kasir/borongan tanpa berpindah halaman.
-- **KPI:** Riwayat transaksi per pelanggan dan KPI *Piutang Belum Lunas* di Dashboard & Laporan.
+1. **Navbar / Header & Responsive Sidebar ([layouts/app.blade.php](../resources/views/layouts/app.blade.php)):** Menyajikan identitas merek **ERPIDHO (`RG`)**, menu navigasi yang otomatis menyesuaikan hak akses peran (`Superadmin` vs. `Admin`), indikator jumlah stok kritis (*badge* angka `Rose-500` pada menu *Pengadaan & Stok*), profil pengguna aktif beserta perannya, tombol keluar aman (`POST /logout`), serta tombol aksi cepat di *header*.
+2. **Summary Stat Cards:** Kartu ringkasan 4 kolom pada halaman **Dashboard Operasional** (`dashboard.blade.php`) dan **Laporan Operasional** (`laporan/index.blade.php`) untuk memvisualisasikan KPI kunci dalam satu pandangan (Pemasukan Lunas Hari Ini + Piutang Belum Lunas, Peringatan Stok Minimum, Proyek Borongan Aktif, Gaji Tukang Belum Dibayar / Pengadaan Dalam Proses, serta Pengeluaran Pengadaan & Gaji pada periode laporan).
+3. **Data Tables & Filter Bar:** Tabel data responsif (`overflow-x-auto`) dilengkapi bilah pencarian kata kunci (`q`), *dropdown* filter status (`status`, `status_bayar`, `kategori`), filter kotak centang *Stok Kritis*, dan kontrol paginasi Laravel (`->paginate(12)->withQueryString()`).
+4. **Dynamic Multi-Item Form (Alpine.js):** Digunakan pada formulir pembuatan transaksi POS (`penjualan/create.blade.php`), Pesanan Borongan (`borongan/create.blade.php`), Pengadaan Bahan (`pengadaan/create.blade.php`), dan Penggajian Tukang (`penggajian/index.blade.php`), termasuk form *inline edit* **`Ubah Nominal`** gaji tukang. Komponen ini memungkinkan penambahan/penghapusan baris material atau tukang secara *real-time*, kalkulasi subtotal & total otomatis di klien, serta pemulihan isian `old()` apabila validasi *server* mengembalikan error.
+5. **Status Badges (`components/badge.blade.php`) & Alert Banners:** Komponen *badge* berwarna semantik (`emerald`, `amber`, `rose`, `sky`, `slate`) untuk menandai status pembayaran, proyek, pengiriman, pengadaan, dan stok; dipadukan dengan *banner* peringatan dini stok minimum (`bg-rose-50`) dan *banner* peringatan jadwal pengiriman berdekatan ±1 jam (`bg-amber-50`).
+6. **Global Confirmation Modal (`layouts/app.blade.php` & `resources/js/app.js`):** Mengintersep setiap formulir beratribut `data-confirm` untuk menggantikan kotak `confirm()` bawaan *browser* dengan dialog modern bertema warna kontekstual (`primary`, `success`, `warning`, `danger`) sebelum mengirimkan permintaan mutasi status, pelunasan, pembatalan (`Dibatalkan`), penerimaan stok, pembayaran gaji, atau penghapusan data master.
+7. **PDF Document Templates (`resources/views/pdf/*.blade.php`):** Lima templat dokumen PDF siap cetak berbasis `layout.blade.php` (*Nota Penjualan* `nota-penjualan.blade.php`, *Nota Borongan* `nota-borongan.blade.php`, *Slip Gaji Tukang* `slip-gaji.blade.php`, *Daftar Pesanan Pengadaan* `pesanan-pengadaan.blade.php`, dan *Laporan Operasional* `laporan-operasional.blade.php`).
+
+> **[Ruang Screenshot 4.5a — Komponen Modal Konfirmasi Global]**
+> *(Tempel tangkapan layar di sini)*
+> - **Kondisi Tampilan:** Dialog modal konfirmasi terbuka di atas halaman (misalnya saat menekan **`Tandai Dibayar`** pada `/penggajian`, **`Perbarui Status`** pada `/borongan/{id}`, atau **`Batalkan`** khusus `Superadmin`), menampilkan judul kontekstual, pesan peringatan, serta tombol *Batal* dan tombol konfirmasi berwarna semantik.
+> - **Saran Keterangan:** *Komponen Global Confirmation Modal Sebelum Eksekusi Aksi Sensitif.*
+
+> **[Ruang Screenshot 4.5b — Dokumen PDF Siap Cetak (*Nota Borongan* / *Slip Gaji PDF*)]**
+> *(Tempel tangkapan layar di sini)*
+> - **Kondisi Tampilan:** Hasil render PDF di peramban (misalnya `/borongan/{id}/pdf` atau `/penggajian/{id}/pdf`) yang menampilkan kop *USAHA RIDHO GIPSUM (ERPIDHO)*, tabel rincian bertata letak rapi dengan font `DejaVu Sans`, nominal Rupiah, dan waktu cetak otomatis.
+> - **Saran Keterangan:** *Contoh Hasil Dokumen PDF Siap Cetak Sistem ERPIDHO.*
+
+## 4.6 Desain Antarmuka Modul CRM (Pengelolaan Pelanggan & Layanan Pesanan)
+*(Diselaraskan dengan area fungsional Sales & CRM dan Administrasi Master pada Usaha Ridho Gipsum)*
+
+1. **Deskripsi Antarmuka:**
+   Pengelolaan data pelanggan berpusat pada halaman **Data Pelanggan** (`/pelanggans`) yang dapat diakses oleh `Superadmin` maupun `Admin`. Antarmuka ini menampilkan daftar kode pelanggan berurutan (`PLG-XXXX`), nama, nomor telepon, dan alamat beserta fitur pencarian cepat berdasarkan nama, kode, atau nomor telepon serta formulir tambah/ubah/hapus (`master/pelanggans/form.blade.php`). Selain halaman master, modul CRM tertanam langsung ke dalam formulir transaksi **Penjualan Langsung (POS)** (`/penjualan/create`) dan **Pesanan Borongan** (`/borongan/create`) agar pencatatan pelanggan terjadi langsung dalam alur transaksi.
+2. **Inovasi:**
+   - **Inline Quick-Create Pelanggan pada Layar Transaksi:** Melalui tombol pengalih (*toggle*) **`Pilih / Umum`** vs. **`+ Pelanggan Baru`** (pada POS) dan **`Pilih Pelanggan`** vs. **`+ Pelanggan Baru`** (pada Borongan), pengelola toko dapat mendaftarkan pelanggan baru langsung di formulir transaksi (`StokService::resolvePelanggan()`) tanpa harus membuka halaman baru terlebih dahulu.
+   - **Pemisahan Fleksibilitas Pelanggan Umum vs. Proyek:** Transaksi kasir cepat tetap mendukung mode *Pelanggan Umum* tanpa memaksa entri profil, sedangkan Pesanan Borongan mewajibkan identitas pelanggan (`required_without:pelanggan_id`) demi kejelasan pihak penanggung jawab dan lokasi pengerjaan proyek.
+3. **Report & KPI yang Ditampilkan:**
+   - **Riwayat Transaksi & Proyek per Pelanggan:** Pengelola dapat melacak riwayat belanja maupun proyek borongan tiap pelanggan melalui pencarian nama pelanggan di modul `/penjualan` dan `/borongan`.
+   - **KPI Piutang Pelanggan Belum Lunas (`$piutangBelumLunas` / `$totalPiutangBelumLunas`):** Ditampilkan secara langsung pada kartu *Pemasukan Lunas Hari Ini* di **Dashboard Operasional** maupun pada **Laporan Operasional** (Web & PDF) untuk memonitor total tagihan aktif pelanggan yang masih berstatus `Belum Lunas` (tidak termasuk pesanan yang sudah `Dibatalkan`).
+   - *(Catatan cakupan: KPI lead pipeline, rasio konversi prospek, dan efektivitas kampanye promo tidak dibangun karena berada di luar kebutuhan operasional toko UMKM sesuai batasan Bab I Bagian 1.3).*
+
+> **[Ruang Screenshot 4.6 — Halaman Data Pelanggan (`GET /pelanggans`) & Toggle *Inline Quick-Create*]**
+> *(Tempel tangkapan layar di sini)*
+> - **Kondisi Tampilan:** Tampilan halaman `/pelanggans` berisi daftar kode `PLG-XXXX`, kolom pencarian, dan tombol aksi; serta/atau potongan form transaksi yang memperlihatkan pengalih **`Pilih / Umum`** vs. **`+ Pelanggan Baru`** (*inline quick-create*).
+> - **Saran Keterangan:** *Antarmuka Manajemen Pelanggan (CRM) dan Pencatatan Cepat Pelanggan Baru.*
 
 ## 4.7 Desain Antarmuka Modul SCM (Persediaan, Pengadaan & Pengiriman)
-- **Antarmuka:** `/materials`, `/pengadaan`, `/suppliers`, dan `/pengiriman`.
-- **Inovasi:** *One-Click Pre-fill Pengadaan Stok Kritis*, *Two-Tier Delivery Conflict Guard*, pemisahan `biaya_pengiriman` saat order dari jadwal logistik, serta peringatan margin negatif saat barang diterima.
-- **KPI:** Jumlah item stok kritis *real-time*, Laporan Sisa Stok Material, nilai Pengadaan Diterima vs. Total Dipesan, dan agenda pengiriman terdekat.
+1. **Deskripsi Antarmuka:**
+   Modul SCM mengintegrasikan pengendalian persediaan, rantai pengadaan dari pemasok, hingga penjadwalan distribusi barang ke lokasi pelanggan melalui empat antarmuka terhubung:
+   - **Data Material (`/materials`):** Menampilkan `kode_barang` (`BRG-XXXX`), nama material, kategori & satuan, harga beli, harga jual, dan `stok_sisa` dengan *badge* status `Stok Aman` vs. `Stok Kritis`, dilengkapi filter kategori dan kotak centang *Stok Kritis*. Akses CRUD hanya tampil untuk `Superadmin`, sementara `Admin` melihat daftar dalam mode *read-only*.
+   - **Data Supplier (`/suppliers`, khusus `Superadmin`):** Mengelola mitra pemasok (`SUP-XXX`), kontak, alamat, dan keterangan bahan baku.
+   - **Pengadaan & Stok (`/pengadaan`):** Menampilkan *banner* merah **Peringatan Stok Minimum** di puncak halaman berisi daftar material dengan `stok_sisa <= batas_minimum`, tabel riwayat pengadaan berfilter status (`Dipesan`, `Diterima`, `Dibatalkan`), halaman detail pesanan (`/pengadaan/{id}`) dengan aksi konfirmasi penerimaan barang, pembatalan PO `Dipesan` khusus `Superadmin`, serta ekspor PDF Daftar Pesanan Bahan.
+   - **Jadwal Pengiriman (`/pengiriman`):** Menampilkan tabel jadwal pengantaran barang (`JDW-XXXXXX`) dengan filter status (`Terjadwal`, `Dikirim`, `Selesai`, `Dibatalkan`), kolom catatan bentrok bila ada, kontrol aksi bertahap (**`Mulai Kirim`** dan **`Tandai Selesai`**), tombol **`Batalkan`** khusus `Superadmin`, serta form `/pengiriman/create` yang menampung referensi POS (beropsi `perlu_pengiriman = true`) dan Borongan aktif.
+2. **Inovasi:**
+   - **One-Click Pre-fill Pengadaan Stok Kritis:** Menekan tombol **`+ Buat Pengadaan Stok Kritis`** (`/pengadaan/create?kritis=1`) otomatis mengisi formulir pengadaan dengan seluruh material yang berstatus stok kritis lengkap dengan harga beli terakhir dan saran kuantitas pesan (`max(10, batas_minimum * 2)`).
+   - **Deteksi & Peringatan Margin Negatif Otomatis:** Saat pengadaan dikonfirmasi `Diterima`, sistem tidak hanya menambah `stok_sisa` secara atomik dan memperbarui `harga_beli` master material bila `harga_beli_satuan > 0`, tetapi juga otomatis memunculkan *banner warning* apabila `harga_beli` baru lebih besar daripada `harga_jual`.
+   - **Two-Tier Delivery Conflict Guard:** Sistem memblokir mutlak (*hard block*) jadwal pengiriman pada tanggal dan jam yang persis sama dengan jadwal aktif lain beserta rincian jadwal penyebab konflik, serta memunculkan *banner* peringatan kuning apabila selisih waktu berada dalam rentang **±1 jam** dan baru mengizinkan penyimpanan setelah pengguna mencentang konfirmasi persetujuan (yang lalu direkam pada kolom `catatan_bentrok`).
+   - **Pemisahan Biaya Pengiriman dari Jadwal Logistik & Penjadwalan Ulang:** Nominal `biaya_pengiriman` dikunci pada saat order POS/Borongan dibuat sehingga total nota tidak berubah saat jadwal dibuat, sementara apabila jadwal dibatalkan oleh `Superadmin`, pesanan terkait otomatis kembali tersedia untuk dijadwalkan ulang.
+3. **Report & KPI yang Ditampilkan:**
+   - **KPI Peringatan Stok Minimum:** Jumlah material kritis secara *real-time* yang tampil sebagai *badge* angka merah pada *sidebar*, kartu Dashboard, dan kartu Laporan Operasional (`kritis / total material`).
+   - **Laporan Sisa Stok Material (Web & PDF):** Daftar utuh seluruh material beserta sisa stok dan penanda status `Aman` atau `Kritis`.
+   - **KPI Pengadaan Bahan:** Kartu dan tabel *Rekap Pengadaan Bahan Diterima* membandingkan nilai realisasi pengadaan `Diterima` (berdasarkan `tanggal_terima`) terhadap nilai `Total Dipesan` dalam rentang periode (mengecualikan PO `Dibatalkan`).
+   - **KPI Jadwal Pengiriman Terdekat:** Kartu 5 jadwal pengiriman aktif (`Terjadwal`/`Dikirim`) paling dekat di halaman Dashboard sebagai panduan distribusi harian toko.
 
-## 4.8 Desain Antarmuka Modul HRM (Karyawan Tukang & Penggajian)
-- **Antarmuka:** `/tukangs` (`TKG-XXX`, status `Aktif`/`Nonaktif`) dan `/penggajian` (khusus `Superadmin`).
-- **Inovasi:** *Direct Payroll Assignment* pada proyek `Selesai`, input `total_gaji` manual + `catatan`, fitur koreksi **`Ubah Nominal`** selama `Belum Dibayar`, validasi kronologis `tanggal_dibayar >= tanggal_diproses`, serta kunci status `Dibayar` satu arah + Slip Gaji PDF.
-- **KPI:** Total gaji belum dibayar di Dashboard & Penggajian, serta pengeluaran gaji dibayar di Laporan Operasional.
+> **[Ruang Screenshot 4.7a — Halaman Pengadaan & Stok (`GET /pengadaan`)]**
+> *(Tempel tangkapan layar di sini)*
+> - **Kondisi Tampilan:** Halaman `/pengadaan` dalam kondisi terdapat material stok kritis (mis. `BRG-0002` & `BRG-0004`), memperlihatkan *banner* merah *Peringatan Stok Minimum*, tombol **`+ Buat Pengadaan Stok Kritis`**, dan tabel riwayat `PGD-000001`.
+> - **Saran Keterangan:** *Antarmuka Pengadaan Bahan dengan Banner Peringatan Stok Minimum (SCM).*
+
+> **[Ruang Screenshot 4.7b — Halaman Buat Jadwal Pengiriman (`GET /pengiriman/create`)]**
+> *(Tempel tangkapan layar di sini)*
+> - **Kondisi Tampilan:** Form penjadwalan pengiriman saat memicu validasi bentrok waktu (blokir merah jika jam sama persis seperti `09:00` pada tanggal `JDW-000001`, atau *banner* kuning *Peringatan Jadwal Berdekatan (±1 Jam)* beserta kotak centang persetujuan).
+> - **Saran Keterangan:** *Antarmuka Penjadwalan Pengiriman dan Proteksi Bentrok Waktu Dua Tingkat.*
+
+## 4.8 Desain Antarmuka Modul HRM (Pengelolaan & Penggajian Karyawan Tukang)
+*(Diselaraskan dengan mekanisme upah tenaga kerja lapangan pada Usaha Ridho Gipsum dan pembatasan akses `Superadmin`)*
+
+1. **Deskripsi Antarmuka:**
+   Modul HRM terdiri atas halaman **Master Karyawan Tukang** (`/tukangs`) untuk mengelola identitas pekerja (`TKG-XXX`), nomor telepon, dan status keaktifan (`Aktif`/`Nonaktif`), serta halaman terpadu **Verifikasi & Gaji Tukang** (`/penggajian`). Kedua antarmuka ini hanya muncul pada kelompok menu **`Khusus Superadmin`** di *sidebar* dan diproteksi *middleware* `role:Superadmin`. Halaman `/penggajian` mengadopsi tata letak dua kolom: panel kiri memuat formulir penugasan dan perhitungan upah per proyek, sedangkan panel kanan memuat kartu ringkasan total kewajiban gaji belum dibayar, filter status bayar, dan tabel rekap slip gaji.
+2. **Inovasi:**
+   - **Kontrol Proyek `Selesai` Sebelum Penggajian (*Selesai-Only Dropdown*):** Formulir penggajian hanya memuat pesanan borongan yang **sudah diverifikasi berstatus `Selesai`**, memastikan `Superadmin` terlebih dahulu memvalidasi hasil pekerjaan di lapangan sebelum mengalokasikan gaji tukang.
+   - **Direct Payroll Assignment & Catatan Khusus `Superadmin`:** Karena sistem pengupahan proyek pemasangan bersifat variatif per borongan, `Superadmin` dapat menambahkan satu atau lebih baris tukang `Aktif` secara dinamis dengan input manual `total_gaji` dan `catatan` opsional (misalnya keterangan lembur, bonus target, atau potongan kasbon).
+   - **Fitur Koreksi Inline `Ubah Nominal` Selama `Belum Dibayar`:** Apabila nominal gaji atau catatan perlu disesuaikan setelah slip `Belum Dibayar` dicatat, `Superadmin` cukup menekan tombol **`Ubah Nominal`** langsung pada baris tabel untuk membuka form *inline* (`PATCH /penggajian/{penggajian}`) tanpa perlu menghapus atau membuat ulang slip.
+   - **Validasi Kronologis Kas (`tanggal_dibayar >= tanggal_diproses`) & Kunci Satu Arah:** Pembayaran gaji mendukung pencatatan tanggal bayar secara *catch-up* dengan syarat tidak lebih awal dari `tanggal_diproses` maupun melebihi hari ini; begitu status berubah menjadi `Dibayar`, entri dan nominalnya terkunci permanen serta menyediakan tautan unduh **`Slip PDF`**.
+3. **Report & KPI yang Ditampilkan:**
+   - **KPI Gaji Tukang Belum Dibayar:** Tampil secara eksklusif bagi `Superadmin` pada kartu keempat **Dashboard Operasional**, bagian atas halaman `/penggajian`, dan informasi pendamping kartu pengeluaran gaji pada **Laporan Operasional**.
+   - **KPI Pengeluaran Gaji Tukang (Dibayar):** Merekap seluruh upah berstatus `Dibayar` dalam rentang `tanggal_dibayar` beserta tabel rincian *Rekap Penggajian Tukang Dibayar* pada Laporan Operasional (Web & PDF).
+   - **Slip Gaji PDF Individual (`slip-gaji-{kode_gaji}.pdf`):** Bukti pembayaran upah resmi per karyawan tukang untuk setiap proyek borongan.
+   - *(Catatan cakupan: Fitur cuti, lembur reguler, dan presensi harian karyawan toko tidak dibuat karena pengelolaan harian toko dijalankan oleh `Superadmin` dan `Admin` sesuai batasan Bab I).*
+
+> **[Ruang Screenshot 4.8 — Halaman Penggajian Tukang Khusus `Superadmin` (`GET /penggajian`)]**
+> *(Tempel tangkapan layar di sini)*
+> - **Kondisi Tampilan:** Panel kiri menampilkan dropdown *Proyek Borongan (Selesai)* (`BRN-000001`) dan form dinamis multi-tukang + *Catatan Superadmin*; panel kanan menampilkan kartu *Total Gaji Belum Dibayar* dan tabel slip yang memuat perbedaan baris **`Belum Dibayar`** (`GAJ-000002`, ada tombol **`Ubah Nominal`**, pemilih `tanggal_dibayar`, dan tombol hijau **`Tandai Dibayar`**) serta baris **`Dibayar`** (`GAJ-000001`, badge hijau terkunci dan tautan **`Slip PDF`**).
+> - **Saran Keterangan:** *Antarmuka Penggajian Karyawan Tukang Berbasis Proyek Selesai (HRM).*
 
 ## 4.9 Desain Antarmuka Modul Sales / POS (Penjualan Langsung & Pesanan Borongan)
-- **Antarmuka:** `/penjualan` (`TRX-`) dan `/borongan` (`BRN-`) dengan daftar terpisah, form real-time Alpine.js, halaman detail, kontrol status modal, dan Nota PDF.
-- **Inovasi:** Pemisahan transaksi POS vs. Borongan, sakelar pengiriman terintegrasi di kasir, serta fitur pembatalan non-destruktif (`Dibatalkan`) khusus `Superadmin` yang mengembalikan stok otomatis.
-- **KPI:** Pemasukan Lunas Hari Ini di Dashboard dan Rekap Penjualan & Borongan Lunas + Piutang di Laporan Operasional.
+1. **Deskripsi Antarmuka:**
+   Modul penjualan memisahkan secara tegas antara **Penjualan Langsung (POS)** (`/penjualan`, kode `TRX-XXXXXX`) untuk transaksi pembelian material eceran dan **Pesanan Borongan** (`/borongan`, kode `BRN-XXXXXX`) untuk pengerjaan paket instalasi proyek. Kedua sub-modul memiliki halaman indeks lengkap dengan kolom pencarian (`q`), filter status (`Lunas`, `Belum Lunas`, `Dibatalkan` pada POS; ditambah filter status proyek `Menunggu`, `Berjalan`, `Selesai`, `Dibatalkan` pada Borongan), formulir pembuatan transaksi dinamis bertingkat, serta halaman detail terstruktur (`/penjualan/{id}` dan `/borongan/{id}`) yang menyajikan rincian item, kontrol status pembayaran/proyek, tautan pintas `+ Jadwalkan Pengiriman`, kartu pembatalan khusus `Superadmin`, dan tombol unduh **Nota PDF**.
+2. **Inovasi:**
+   - **Kalkulasi Real-Time Alpine.js dengan Pemotongan Stok Atomik:** Kasir melihat pembaruan subtotal per baris, biaya jasa, biaya kirim, dan *grand total* secara seketika ketika memilih material atau mengetik kuantitas, sementara saat formulir dikirim, *server* memvalidasi material tidak duplikat (`distinct`) dan memotong stok secara atomik (`StokService::deductMaterials()`).
+   - **Opsi Pengiriman Terintegrasi di Kasir:** Pada `/penjualan/create`, kotak centang *"Perlu Pengiriman ke Lokasi Pelanggan?"* langsung membuka kolom `biaya_pengiriman` agar ongkos antar menyatu dalam `total_bayar` dan Nota Penjualan sebelum transaksi disimpan.
+   - **Kontrol Status Modal Kontekstual & Otorisasi Berjenjang:** Peralihan status proyek (`Menunggu → Berjalan → Selesai`) maupun pelunasan (`Belum Lunas → Lunas`) menggunakan modal konfirmasi global dinamis, dengan pembatasan bahwa hanya `Superadmin` yang dapat memverifikasi proyek **`Selesai`** dan mengembalikan status **`Lunas → Belum Lunas`**.
+   - **Pembatalan Non-Destruktif (`Dibatalkan`) Khusus `Superadmin`:** Pesanan POS atau Borongan (selama belum `Selesai`) yang dibatalkan oleh `Superadmin` tidak dihapus dari basis data, melainkan dikunci statusnya menjadi `Dibatalkan` sembari memulihkan stok material (`restoreMaterials()`) dan otomatis membatalkan jadwal pengiriman aktifnya.
+3. **Report & KPI yang Ditampilkan:**
+   - **KPI Pemasukan Lunas Hari Ini (Dashboard):** Menjumlahkan nominal transaksi POS dan pesanan borongan berstatus `Lunas` dengan `tanggal_lunas` hari berjalan, lengkap dengan rincian *Langsung* vs. *Borongan* serta info berjalan *Piutang Belum Lunas*.
+   - **Rekap Penjualan & Borongan Lunas (Laporan Operasional Web & PDF):** Menampilkan total pemasukan dan daftar rinci transaksi `Lunas` (mengecualikan `Dibatalkan`) dalam rentang `[dari, sampai]` berdasarkan `tanggal_lunas`, beserta daftar **Transaksi Penjualan Langsung Terbaru** (5 transaksi terakhir) pada Dashboard.
+
+> **[Ruang Screenshot 4.9a — Halaman Buat Transaksi Penjualan Langsung (`GET /penjualan/create`)]**
+> *(Tempel tangkapan layar di sini)*
+> - **Kondisi Tampilan:** Formulir kasir POS dengan beberapa baris material, kotak centang *"Perlu Pengiriman ke Lokasi Pelanggan?"* dalam keadaan tercentang beserta input `biaya_pengiriman`, dan panel kalkulasi total *real-time*.
+> - **Saran Keterangan:** *Antarmuka Transaksi Penjualan Langsung (POS) dengan Opsi Pengiriman Terintegrasi.*
+
+> **[Ruang Screenshot 4.9b — Halaman Laporan Operasional Khusus `Superadmin` (`GET /laporan`)]**
+> *(Tempel tangkapan layar di sini)*
+> - **Kondisi Tampilan:** Halaman `/laporan` menampilkan filter rentang `Dari Tanggal`–`Sampai Tanggal`, tombol **`Unduh Laporan PDF`**, 4 kartu KPI keuangan & stok kritis, serta keempat tabel rekap (*Rekap Penjualan & Borongan Lunas*, *Laporan Sisa Stok Material*, *Rekap Pengadaan Bahan Diterima*, dan *Rekap Penggajian Tukang Dibayar*).
+> - **Saran Keterangan:** *Antarmuka Laporan Operasional Berbasis Kas dan Realisasi (4 Kartu KPI & 4 Tabel Rekap).*
 
 ---
 
@@ -2010,52 +2136,137 @@ Kontras tinggi teks `Slate-900`/`White`, struktur semantik HTML5 (`<aside>`, `<n
 # PERANCANGAN JAMINAN KEAMANAN DAN KENDALI INTERNAL ERP
 
 ## 5.1 Penerapan Segregation of Duties (SoD) Berdasarkan User Role
-ERPIDHO menerapkan pemisahan tugas berbasis peran melalui *middleware* `EnsureUserHasRole` (`role:Superadmin`) pada [routes/web.php](../routes/web.php) dan pemeriksaan otorisasi di *controller* untuk dua peran: **`Superadmin`** dan **`Admin`**.
+Untuk mencegah penyalahgunaan wewenang, meminimalisasi risiko kecurangan (*fraud*), serta menjaga validitas data finansial dan persediaan, sistem **ERPIDHO** menerapkan prinsip pemisahan tugas (**Segregation of Duties / SoD**) berbasis peran pengguna. Pengendalian ini ditegakkan secara berlapis melalui *middleware* rute **`EnsureUserHasRole`** (`role:Superadmin`) pada [routes/web.php](../routes/web.php), pemeriksaan otorisasi eksplisit pada level *controller* (`$request->user()->isSuperadmin()`), serta penyembunyian elemen navigasi dan tombol aksi pada templat Blade.
+
+Sistem membagi pengguna ke dalam dua peran resmi: **`Superadmin`** (pemilik usaha dengan otoritas penuh atas kendali finansial, master sensitif, verifikasi, pembatalan, dan laporan) dan **`Admin`** (pengelola operasional harian di toko dengan wewenang terbatas pada pencatatan kasir, borongan aktif, pelanggan, penerimaan pengadaan, dan pengiriman). Pemetaan kewenangan kedua peran disajikan pada **Tabel 18**.
 
 **Tabel 18. Segregation of Duties (SoD)**
 
 | Fitur / Aktivitas Sistem | Peran `Admin` | Peran `Superadmin` | Tujuan Kendali SoD |
 | :--- | :---: | :---: | :--- |
-| Dashboard Operasional & Daftar Material | Diizinkan | Diizinkan | Memantau stok dan jadwal harian toko |
-| Tambah / Ubah / Hapus Data Material | Ditolak (`403`) | Diizinkan | Mencegah manipulasi harga jual/beli & batas stok |
-| Manajemen Data Pelanggan (`PLG-`) | Diizinkan | Diizinkan | Mendukung kelancaran transaksi kasir & borongan |
-| Manajemen Tukang (`TKG-`), Supplier (`SUP-`), & Pengguna (`USR-`) | Ditolak (`403`) | Diizinkan | Melindungi data tenaga kerja, mitra, & akun akses |
-| Buat Transaksi POS, Pesanan Borongan, & Jadwal Kirim | Diizinkan | Diizinkan | Operasional kasir & pengiriman tetap berjalan di toko |
-| Tandai Pelunasan (`Belum Lunas → Lunas`) | Diizinkan | Diizinkan | Mengonfirmasi penerimaan pembayaran di toko |
-| Batalkan Pelunasan (`Lunas → Belum Lunas`) | Ditolak (`403`) | Diizinkan | Mencegah penghapusan status lunas tanpa otorisasi |
-| Ubah Status Borongan `Menunggu → Berjalan` | Diizinkan | Diizinkan | Mencatat dimulainya pekerjaan lapangan |
-| Verifikasi Proyek `Selesai` | Ditolak (`403`) | Diizinkan | Memastikan proyek benar-benar tuntas sebelum digaji |
-| Batalkan POS, Borongan, Jadwal Kirim, & Pengadaan (`Dibatalkan`) | Ditolak (`403`) | Diizinkan | Mengendalikan pemulihan stok & pembatalan entri krusial |
-| Penggajian Tukang & Edit Nominal Gaji (`FR-04`) | Ditolak (`403`) | Diizinkan | Mengamankan verifikasi upah & pengeluaran kas |
-| Buat Pengadaan & Konfirmasi Barang Diterima (`FR-05`) | Diizinkan | Diizinkan | Mendukung penerimaan stok fisik tepat waktu |
-| Akses Laporan Operasional & Ekspor PDF (`FR-06`) | Ditolak (`403`) | Diizinkan | Menjaga kerahasiaan omzet, pengeluaran, dan keuangan |
+| Dashboard Operasional & Daftar Material (`GET /materials`) | Diizinkan | Diizinkan | Memantau stok kritis, transaksi terbaru, dan jadwal harian toko |
+| Tambah / Ubah / Hapus Data Material (`BRG-XXXX`) | Ditolak (`403`) | Diizinkan | Mencegah manipulasi harga beli/jual, stok manual, & batas minimum |
+| Manajemen Data Pelanggan (`PLG-XXXX`) | Diizinkan | Diizinkan | Mendukung kelancaran transaksi kasir & pencatatan proyek |
+| Manajemen Tukang (`TKG-`), Supplier (`SUP-`), & Pengguna (`USR-`) | Ditolak (`403`) | Diizinkan | Melindungi daftar tenaga kerja lapangan, mitra, & akun akses sistem |
+| Buat Transaksi POS, Pesanan Borongan, & Jadwal Kirim | Diizinkan | Diizinkan | Menjamin operasional kasir & distribusi tetap berjalan saat pemilik di luar |
+| Tandai Pelunasan (`Belum Lunas → Lunas`) | Diizinkan | Diizinkan | Mengonfirmasi penerimaan pembayaran pelanggan di toko |
+| Kembalikan Pelunasan (`Lunas → Belum Lunas`) | Ditolak (`403`) | Diizinkan | Mencegah penghapusan atau manipulasi status lunas tanpa otorisasi pemilik |
+| Ubah Status Borongan `Menunggu → Berjalan` | Diizinkan | Diizinkan | Mencatat dimulainya eksekusi pekerjaan proyek di lapangan |
+| Verifikasi Proyek `Selesai` | Ditolak (`403`) | Diizinkan | Memastikan proyek benar-benar tuntas di lapangan sebelum layak digaji |
+| Batalkan POS, Borongan, Jadwal Kirim, & Pengadaan (`Dibatalkan`) | Ditolak (`403`) | Diizinkan | Mengendalikan pemulihan stok atomik & pembatalan entri krusial secara sah |
+| Penggajian Tukang & Edit Nominal Gaji (`FR-04`) | Ditolak (`403`) | Diizinkan | Mengamankan otorisasi upah tukang dan pencatatan pengeluaran kas gaji |
+| Buat Pengadaan & Konfirmasi Barang Diterima (`FR-05`) | Diizinkan | Diizinkan | Mendukung pencatatan penerimaan stok fisik dari *supplier* tepat waktu |
+| Akses Laporan Operasional & Ekspor PDF (`FR-06`) | Ditolak (`403`) | Diizinkan | Menjaga kerahasiaan omzet, pengeluaran gaji/pengadaan, dan profit usaha |
 
 ## 5.2 Mekanisme Mitigasi Kesalahan Input dan Validasi Data
-1. **Integritas Stok & Anti-*Race Condition*:** Pemotongan dan pemulihan stok terpusat pada `StokService` (`deductMaterials()` & `restoreMaterials()`) di dalam `DB::transaction()` menggunakan `lockForUpdate()`. Penerimaan pengadaan juga mengunci baris dengan `lockForUpdate()` untuk mencegah penambahan stok ganda.
-2. **Pencegahan Duplikasi:** Validasi `unique` pada `username`; validasi **`distinct`** pada `material_id` di POS, Borongan, dan Pengadaan; serta validasi `distinct` + cek database `penggajian_tukangs` agar satu tukang tidak menerima dua slip pada proyek yang sama.
-3. **Validasi Kelayakan & Rentang Waktu:**
-   - Hanya proyek `Selesai` dan tukang `Aktif` yang diterima pada penggajian; hanya proyek `Menunggu`/`Berjalan` dan POS aktif yang dapat dijadwalkan pengirimannya.
-   - `tanggal_kirim >= today` (dan `jam_kirim >= jam saat ini` jika hari ini), `tanggal_mulai >= today`, `tanggal_target >= tanggal_mulai`, tanggal historis `<= today`, `tanggal_dibayar >= tanggal_diproses`, serta filter laporan `sampai >= dari`.
-4. **Proteksi Penghapusan Master & Pemulihan Form:** Penghapusan master yang sudah berelasi ditolak, pengguna tidak dapat menghapus akunnya sendiri, dan form dinamis mempertahankan `old()` saat terjadi error validasi.
+ERPIDHO menerapkan mekanisme validasi berlapis di sisi *client* (atribut validasi HTML5 `min`, `max`, `required` dan logika Alpine.js) serta sisi *server* (**Laravel Request Validation** yang dibungkus **Database Transactions**) guna menjaga keutuhan dan akurasi data operasional:
+
+1. **Perlindungan Integritas Stok & Pencegahan *Race Condition*:**
+   - Seluruh pengurangan dan pengembalian stok pada Penjualan Langsung maupun Pesanan Borongan dipusatkan pada layanan `StokService` (`deductMaterials()` dan `restoreMaterials()`) di dalam `DB::transaction()` menggunakan penguncian baris basis data **`lockForUpdate()`** pada tabel `materials`.
+   - Layanan mengelompokkan kuantitas berdasarkan `material_id` dan menolak seluruh transaksi apabila `stok_sisa < totalNeeded`, sehingga nilai stok gudang mustahil menjadi negatif maupun mengalami selisih akibat dua transaksi bersamaan.
+   - Proses penerimaan pengadaan (`PengadaanController::receive()`) juga mengunci baris `pengadaans` dan `materials` dengan `lockForUpdate()` sebelum menambah `stok_sisa` guna mencegah penambahan stok ganda apabila tombol ditekan dua kali secara simultan.
+2. **Pencegahan Duplikasi Data Master & Baris Transaksi:**
+   - Validasi keunikan `username` (`Rule::unique('users', 'username')`) beserta format `alpha_dash` saat membuat atau memperbarui pengguna sistem.
+   - Validasi **`distinct`** pada pemilihan `material_id` untuk mencegah pemilihan barang yang sama berulang kali pada satu formulir di modul POS (`TransaksiPenjualanController`), Borongan (`PesananBoronganController`), dan Pengadaan (`PengadaanController`).
+   - Validasi **`distinct`** pada `karyawan_tukang_id` yang dikombinasikan dengan kueri pengecekan langsung terhadap tabel `penggajian_tukangs` dalam transaksi terkunci, sehingga satu tukang tidak mungkin menerima dua slip gaji pada proyek borongan yang sama.
+   - Pencegahan pembuatan lebih dari satu `JadwalPengiriman` aktif (selain `Dibatalkan`) untuk kode transaksi atau borongan yang sama.
+3. **Validasi Kelayakan Entitas, Rentang Waktu, & Logika Kalender:**
+   - **Kelayakan Status Operasional:** Penggajian hanya menerima proyek berstatus `Selesai` (`lockForUpdate()`) dan tukang berstatus `Aktif`; penjadwalan pengiriman hanya menerima pesanan borongan berstatus `Menunggu`/`Berjalan` atau POS beropsi `perlu_pengiriman = true` yang belum dibatalkan.
+   - **Jadwal ke Depan Tidak Boleh di Masa Lalu:** `tanggal_kirim >= today` (disertai validasi `jam_kirim >= jam saat ini` bila dikirim hari ini), `tanggal_mulai >= today`, serta `tanggal_target >= tanggal_mulai`.
+   - **Pencatatan Historis & Kronologi Pembayaran:** `tanggal_lunas`, `tanggal_pesan`, `tanggal_diproses`, dan `tanggal_dibayar` dibatasi `before_or_equal:today` untuk mendukung pencatatan susulan (*catch-up*) tanpa risiko salah ketik tanggal masa depan; khusus gaji tukang diberlakukan aturan kronologis **`tanggal_dibayar >= tanggal_diproses`**, sedangkan filter periode laporan mewajibkan **`sampai >= dari`**.
+4. **Validasi Numerik, Format Kontak, Proteksi Relasi, & Pemulihan Input (`old()`):**
+   - Seluruh besaran biaya, harga, nominal gaji, dan kuantitas item divalidasi bertipe `integer` dengan batas bawah eksplisit (`min:0` atau `min:1`). Nomor telepon pada Pelanggan, Tukang, dan Supplier divalidasi dengan pola `regex:/^[0-9+]+$/`.
+   - Penghapusan seluruh data master (`Material`, `Pelanggan`, `KaryawanTukang`, `Supplier`, `User`) ditolak oleh *controller* jika masih terikat pada riwayat transaksi, borongan, pengadaan, atau penggajian; selain itu `UserController::destroy()` menolak penghapusan akun yang sedang aktif login.
+   - Formulir dinamis mempertahankan nilai **`old()`** apabila terjadi galat validasi sehingga pengguna tidak perlu menginput ulang seluruh baris material atau tukang.
 
 ## 5.3 Aturan Override dan Prosedur Persetujuan (Approval Workflow)
+Untuk aktivitas yang membawa konsekuensi keuangan maupun integritas operasional, ERPIDHO menerapkan penguncian status satu arah (*one-way lock*), alur persetujuan terotorisasi (*approval*), serta aturan *override* terkontrol oleh `Superadmin`:
+
 1. **Kunci Status Satu Arah (*Immutable States*):**
-   - Penggajian `Dibayar` terkunci permanen (tidak dapat kembali ke `Belum Dibayar` maupun diubah nominalnya).
-   - Pengadaan `Diterima` dan `Dibatalkan` terkunci permanen.
-   - Proyek Borongan `Selesai` dan `Dibatalkan` terkunci permanen.
-   - Jadwal Pengiriman `Selesai` dan `Dibatalkan` terkunci permanen; POS `Dibatalkan` terkunci permanen.
-2. **Prosedur *Override* Khusus `Superadmin`:** Hanya `Superadmin` yang dapat mengembalikan pelunasan `Lunas → Belum Lunas`, mengedit nominal/catatan gaji `Belum Dibayar`, dan mengeksekusi pembatalan status menjadi `Dibatalkan`.
-3. **Prosedur *Override* Jadwal Berdekatan:** Bentrok jam persis diblokir mutlak; selisih ≤ 1 jam diizinkan bila pengguna mencentang konfirmasi persetujuan dan terekam pada `catatan_bentrok`.
-4. **Konfirmasi Modal Eksplisit:** Seluruh aksi perubahan status, pelunasan, pembatalan, penerimaan barang, pembayaran gaji, dan penghapusan master wajib dikonfirmasi melalui modal dialog global sebelum request dikirim ke server.
+   - **Penggajian Tukang (`Belum Dibayar → Dibayar`):** Begitu `Superadmin` mengonfirmasi pembayaran (`updateStatus()`), `tanggal_dibayar` disimpan dan entri terkunci permanen; *controller* menolak perubahan balik ke `Belum Dibayar` maupun pengeditan nominal (`update()`) guna menjaga akurasi pengeluaran kas.
+   - **Pengadaan Bahan (`Dipesan → Diterima` / `Dibatalkan`):** Status `Dipesan` hanya dapat bergerak sekali menuju `Diterima` (menambah stok atomik) atau `Dibatalkan` (oleh `Superadmin`); setelah itu pengadaan bersifat final dan terkunci.
+   - **Proyek Borongan (`Menunggu → Berjalan → Selesai` / `Dibatalkan`):** Status hanya bergerak maju. Peralihan menuju **`Selesai`** merupakan tahap verifikasi final khusus **`Superadmin`** (tidak dapat dimundurkan, dibatalkan, ataupun diubah oleh `Admin`), sedangkan proyek `Menunggu`/`Berjalan` yang dibatalkan menjadi `Dibatalkan` juga terkunci permanen.
+   - **Jadwal Pengiriman & Penjualan POS:** Pengiriman wajib berurutan **`Terjadwal → Dikirim → Selesai`** tanpa melompati tahap; status `Selesai` maupun `Dibatalkan` bersifat final. Pada transaksi POS, status `Dibatalkan` mengunci transaksi selamanya setelah stok dikembalikan.
+2. **Prosedur *Override* Khusus `Superadmin`:**
+   - **Koreksi Pelunasan:** Peralihan mundur dari **`Lunas → Belum Lunas`** pada transaksi POS maupun Pesanan Borongan diblokir untuk `Admin` (`HTTP 403 Forbidden`), namun diizinkan secara terkontrol sebagai hak *override* eksklusif **`Superadmin`** (mengosongkan `tanggal_lunas`) untuk memperbaiki salah pencatatan kasir.
+   - **Koreksi Nominal Gaji Tertunda:** Selama slip gaji masih berstatus `Belum Dibayar`, `Superadmin` memiliki otoritas untuk memperbarui `total_gaji` dan `catatan` secara *inline* melalui tombol **`Ubah Nominal`**.
+   - **Pembatalan Non-Destruktif (`Dibatalkan`):** Hanya `Superadmin` yang dapat mengeksekusi pembatalan transaksi POS, pesanan borongan (`Menunggu`/`Berjalan`), jadwal pengiriman aktif (`Terjadwal`/`Dikirim`), maupun pengadaan (`Dipesan`) dengan menyimpan entri berstatus `Dibatalkan` sebagai jejak audit.
+3. **Prosedur *Override* Peringatan Jadwal Berdekatan:**
+   - Bentrokan jadwal pada tanggal dan jam yang persis sama diblokir mutlak. Namun untuk jadwal berdekatan dalam rentang **±1 jam** (selisih ≤ 60 menit), sistem memunculkan *banner* rincian jadwal terkait dan mengizinkan *override* apabila pengelola mencentang persetujuan `confirm_buffer_warning`, yang kemudian direkam permanen pada atribut `catatan_bentrok` (maks. 255 karakter).
+4. **Konfirmasi Modal Eksplisit (*Pre-Submit Approval*):**
+   - Seluruh aksi pengubahan status proyek, status pengiriman, pelunasan, pembatalan transaksi/order/jadwal/PO, penerimaan stok barang, penandaan gaji `Dibayar`, serta penghapusan data master wajib melewati dialog konfirmasi modal global sebelum permintaan `POST`/`PATCH`/`DELETE` diproses oleh *server*.
 
 ## 5.4 Perancangan Pengamanan Akses, Sesi, dan Error Handling
-- **Autentikasi & Sesi:** Bcrypt *password hashing*, `RateLimiter::for('login')` 10 percobaan/menit per `username|IP`, regenerasi ID sesi saat login (`$request->session()->regenerate()`), serta penyembunyian kredensial demo di luar environment lokal (`@if (app()->isLocal())`).
-- **Proteksi Serangan Web:** Token `@csrf` pada seluruh form pengubah state, HTML *escaping* otomatis Blade `{{ ... }}` untuk mencegah XSS, kueri parameter-bound Eloquent ORM + `$fillable` untuk mencegah SQL Injection & *mass-assignment*, serta SSL (HTTPS) di Cloud VPS.
-- **Error Handling:** Galat bisnis dilempar sebagai `ValidationException` berbahasa Indonesia tanpa membocorkan detail skema database; pelanggaran hak akses mengembalikan `HTTP 403 Forbidden`, dan ID tidak valid mengembalikan `HTTP 404 Not Found`.
+*(Catatan arsitektur: Sesuai desain sistem web server-rendered Laravel ERPIDHO, pengamanan komunikasi pengguna berbasis sesi terenkripsi dan perlindungan form Laravel. Apabila di masa depan dikembangkan integrasi API eksternal atau aplikasi mobile terpisah, otentikasi token seperti Laravel Sanctum dapat ditambahkan di atas lapisan pengendalian berikut).*
 
-## 5.5 – 5.8 Kendali Internal per Modul ERP
-- **Modul CRM (`Pelanggan`):** Kode berurutan `PLG-XXXX`, pemisahan pelanggan opsional pada POS vs. wajib pada Borongan, serta pemblokiran hapus pelanggan yang memiliki riwayat transaksi/borongan.
-- **Modul SCM (`Material`, `Pengadaan`, `Pengiriman`):** Pemotongan/pemulihan stok atomik (`lockForUpdate()`), PO wajib merujuk `Supplier` terdaftar dengan item `distinct`, peringatan margin negatif saat `harga_beli > harga_jual`, 1 jadwal aktif per pesanan dengan validasi bentrok 2 tingkat, serta pembatalan PO/jadwal khusus `Superadmin`.
-- **Modul HRM (`Tukang` & `Penggajian`):** Otorisasi eksklusif `Superadmin`, wajib proyek `Selesai` dan tukang `Aktif`, anti-duplikasi slip per proyek, edit nominal hanya saat `Belum Dibayar`, validasi `tanggal_dibayar >= tanggal_diproses`, serta imutabilitas slip `Dibayar` sebagai dasar pengeluaran kas laporan.
-- **Modul Sales / POS (`Penjualan` & `Borongan`):** Kalkulasi ulang harga dan total di *server* dari tabel `materials`, pemisahan entitas POS (`TRX-`) vs. Borongan (`BRN-`), pelaporan berbasis `tanggal_lunas`, koreksi `Lunas` & pembatalan pesanan + pemulihan stok khusus `Superadmin`, serta penguncian status `Selesai`.
+1. **Pengamanan Autentikasi & Manajemen Sesi:**
+   - Seluruh kata sandi pengguna disimpan dalam bentuk *hash* satu arah (*Bcrypt* via *cast* `'password' => 'hashed'` pada model `User`).
+   - Rute `POST /login` dilindungi pembatasan laju permintaan (*rate limiting*) melalui `RateLimiter::for('login')` di [AppServiceProvider.php](../app/Providers/AppServiceProvider.php) sebanyak maksimal **10 percobaan per menit** per kombinasi `username|IP` (mengembalikan `HTTP 429 Too Many Requests` bila terlampaui) untuk menahan serangan *brute-force*.
+   - Setiap login berhasil memanggil `$request->session()->regenerate()` guna mencegah serangan *session fixation*, sedangkan aksi keluar (`POST /logout`) menjalankan `Auth::logout()`, `$request->session()->invalidate()`, dan `$request->session()->regenerateToken()`.
+   - Daftar kredensial akun demo pada halaman login otomatis disembunyikan apabila aplikasi tidak berjalan di mode lokal (`@if (app()->isLocal())`).
+2. **Proteksi Serangan Web (*CSRF, XSS, & SQL Injection*):**
+   - Seluruh formulir pengubah data dan aksi status wajib menyertakan token **`@csrf`** serta meta `<meta name="csrf-token">`.
+   - Seluruh tampilan antarmuka menggunakan sintaks ekspresi Blade **`{{ ... }}`** yang menerapkan *HTML-escaping* otomatis untuk menangkal serangan *Cross-Site Scripting (XSS)*.
+   - Seluruh operasi basis data menggunakan **Eloquent ORM** dan *parameter binding* (tanpa interpolasi kueri SQL mentah), dipadukan dengan pembatasan kolom *mass-assignment* melalui properti `$fillable` pada seluruh model.
+   - Pada lingkungan produksi (*Cloud VPS*), jalur pertukaran data diamankan menggunakan enkripsi **SSL/TLS (HTTPS)**.
+3. **Penanganan Kesalahan (*Error Handling*) Terkontrol:**
+   - Kesalahan logika bisnis (seperti stok kurang, bentrok jadwal, duplikasi item/tukang, proyek belum `Selesai`, atau status yang sudah terkunci) ditangani secara terstruktur dengan melempar `ValidationException` atau pengalihan error berbahasa Indonesia yang jelas bagi pengguna tanpa membocorkan *stack trace* maupun struktur tabel database.
+   - Pelanggaran batas hak akses oleh peran `Admin` pada rute maupun aksi khusus `Superadmin` dihentikan dengan **`HTTP 403 Forbidden`**, sedangkan pencarian ID entitas yang tidak tersedia otomatis menghasilkan **`HTTP 404 Not Found`**.
+
+## 5.5 Rancangan Kendali Internal untuk Modul CRM (Pelanggan)
+Kendali internal pada modul pengelolaan pelanggan dirancang untuk menjaga kejelasan identitas pemesan, keabsahan kontak proyek, dan keutuhan riwayat piutang:
+
+1. **Identifikasi Unik & Pencegahan Redundansi Data Pelanggan:** Setiap pelanggan memperoleh kode otomatis berurutan `PLG-XXXX` (`CodeGenerator::next`). Pada layar pembuatan transaksi POS maupun Borongan, kasir didorong untuk memilih pelanggan yang sudah terdaftar melalui daftar pencarian pelanggan sebelum memilih opsi *+ Pelanggan Baru* (`StokService::resolvePelanggan()`) sehingga meminimalkan duplikasi profil pelanggan yang sama.
+2. **Pemisahan Aturan Wajib vs. Opsional Identitas Pelanggan:** Pada pembelian langsung eceran (POS), sistem mengizinkan transaksi cepat menggunakan mode *Pelanggan Umum* (`pelanggan_id` boleh `null`). Sebaliknya, pada **Pesanan Paket Borongan**, sistem mewajibkan identitas pelanggan (`required_without:pelanggan_id`) disertai validasi format telepon `regex:/^[0-9+]+$/` karena mencakup perjanjian kerja instalasi, tagihan piutang proyek, dan pengiriman material ke lokasi pelanggan.
+3. **Proteksi Integritas Riwayat Transaksi & Piutang:** Melalui pemeriksaan pada `PelangganController::destroy()`, data pelanggan yang telah memiliki keterkaitan dengan `TransaksiPenjualan` maupun `PesananBorongan` dilarang keras dihapus agar seluruh arsip nota transaksi, histori borongan, dan catatan piutang tetap valid dan dapat diaudit.
+
+## 5.6 Rancangan Kendali Internal untuk Modul SCM (Stok, Pengadaan & Pengiriman)
+Kendali internal pada rantai pasok dan logistik toko memastikan kesesuaian antara catatan digital dan pergerakan fisik barang di gudang:
+
+1. **Kendali Stok Atomik Saat Penjualan & Pembatalan:** Seluruh pemotongan stok pada transaksi POS dan Borongan (`deductMaterials()`) serta pemulihan stok saat pembatalan transaksi/proyek oleh `Superadmin` (`restoreMaterials()`) dikelola secara atomik oleh `StokService` dalam `DB::transaction()` menggunakan `lockForUpdate()`. Sistem menggabungkan kuantitas material identik dan menolak penjualan jika stok fisik tidak mencukupi, sehingga mencegah *overselling* dan inkonsistensi saldo gudang.
+2. **Kendali Pengadaan Bahan (`Master Supplier`) & Margin Harga:** Pembuatan PO pengadaan (`PGD-XXXXXX`) wajib merujuk pada `Supplier` terdaftar dengan daftar material unik (`distinct`), tanggal pesan maksimal hari ini, dan kuantitas/harga positif. Penambahan `stok_sisa` serta pembaruan `harga_beli` hanya dipicu sekali saat status berpindah dari `Dipesan` menjadi `Diterima` dengan penguncian baris (`lockForUpdate()`). Jika kenaikan `harga_beli` melewati `harga_jual`, sistem menerbitkan peringatan margin negatif sebagai alarm pengelola, sementara PO `Dipesan` yang batal hanya dapat diubah statusnya menjadi `Dibatalkan` oleh `Superadmin`.
+3. **Kendali Penjadwalan Pengiriman & Bentrok Waktu:** Setiap transaksi POS (beropsi `perlu_pengiriman = true`) dan proyek borongan (`Menunggu`/`Berjalan`) dibatasi hanya dapat memiliki maksimal **satu jadwal pengiriman aktif** (selain `Dibatalkan`). Penjadwalan ke masa lalu ditolak; bentrok tepat waktu diblokir mutlak; jadwal berdekatan ±1 jam hanya diizinkan dengan centang persetujuan yang tercatat di `catatan_bentrok`; biaya kirim terkunci sesuai order; alur status berjalan searah (`Terjadwal → Dikirim → Selesai`); dan pembatalan jadwal khusus `Superadmin` otomatis membuka peluang penjadwalan ulang (atau ikut membatalkan jadwal aktif apabila order induknya dibatalkan).
+
+## 5.7 Rancangan Kendali Internal untuk Modul HRM (Karyawan Tukang & Penggajian)
+Kendali internal pada modul tenaga kerja lapangan memfokuskan perlindungan terhadap otoritas pengeluaran upah dan kesesuaian terhadap penyelesaian proyek:
+
+1. **Otorisasi Eksklusif `Superadmin` pada Data Master & Penggajian:** Seluruh rute pengelolaan master tukang (`/tukangs`) serta halaman pemrosesan, koreksi nominal, pelunasan, dan cetak slip gaji (`/penggajian`) berada di dalam grup *middleware* `role:Superadmin`, mencegah `Admin` melihat maupun memanipulasi data tenaga kerja serta pengeluaran upah. Penghapusan data tukang pada master juga diblokir apabila tukang tersebut telah memiliki catatan pada `penggajian_tukangs`.
+2. **Validasi Kelayakan Proyek `Selesai` & Anti-Duplikasi Slip:** Sistem mensyaratkan proyek borongan **harus sudah berstatus `Selesai`** terlebih dahulu sebelum muncul pada daftar pilihan penggajian dan diverifikasi kembali di dalam `DB::transaction()` (`lockForUpdate()`). Hanya tukang berstatus **`Aktif`** yang dapat dipilih (`Rule::exists` bersyarat `Aktif`), disertai validasi `distinct` dan pengecekan tabel `penggajian_tukangs` guna mencegah penerbitan dua slip gaji untuk tukang yang sama pada satu proyek.
+3. **Kendali Koreksi Nominal Terbatas, Kronologi Kas, & Imutabilitas Slip `Dibayar`:** Selama slip masih berstatus `Belum Dibayar`, `Superadmin` dapat melakukan penyesuaian nominal atau catatan melalui fitur **`Ubah Nominal`**. Namun ketika gaji dibayarkan, tanggal pembayaran wajib memenuhi aturan kronologis **`tanggal_dibayar >= tanggal_diproses`** serta `<= hari ini`, dan status **`Dibayar`** langsung mengunci baris gaji secara permanen sehingga nominal tidak dapat diedit ulang maupun dikembalikan ke `Belum Dibayar`. Dengan demikian, nilai pengeluaran gaji pada Laporan Operasional selalu terjamin keabsahannya secara *cash-basis*.
+
+## 5.8 Rancangan Kendali Internal untuk Modul Sales / POS (Penjualan & Borongan)
+Kendali internal pada aktivitas komersial toko menjamin keakuratan harga jual, pemisahan piutang, dan otorisasi penyelesaian maupun pembatalan pesanan:
+
+1. **Integritas Harga Jual & Kalkulasi *Server-Side*:** Walaupun antarmuka Alpine.js menghitung estimasi total secara seketika untuk kemudahan kasir, seluruh `harga_satuan`, `subtotal`, serta total tagihan akhir (`total_bayar` / `total_biaya`) **dihitung ulang sepenuhnya di sisi *server*** dengan membaca `harga_jual` resmi dari tabel `materials` (di dalam `lockForUpdate()`). Hal ini menutup celah manipulasi harga atau total transaksi dari sisi peramban (*client-side tampering*), sekaligus memvalidasi larangan item ganda (`distinct`).
+2. **Pemisahan Alur Entitas, Proteksi Pelunasan, & Pembatalan Non-Destruktif:** Penjualan material langsung (`TRX-XXXXXX`) dan paket proyek borongan (`BRN-XXXXXX`) dicatat pada entitas dan jalur PDF terpisah agar tidak mencampurkan pendapatan eceran dengan jasa pemasangan. Hanya transaksi berstatus `Lunas` yang diakui sebagai pemasukan pada Dashboard dan Laporan Operasional berdasarkan `tanggal_lunas` (`<= hari ini`). Peran `Admin` hanya dapat menandai `Belum Lunas → Lunas`, sedangkan hak mengembalikan status **`Lunas → Belum Lunas`** dan hak pembatalan **`Dibatalkan`** (yang memulihkan stok dan membatalkan jadwal aktif tanpa menghapus histori baris transaksi) dibatasi eksklusif untuk **`Superadmin`**.
+3. **Kendali Progres Proyek & Penguncian Status `Selesai`:** Pada proyek borongan, status bergerak searah (`Menunggu → Berjalan → Selesai`). Peran `Admin` hanya dapat memajukan status awal hingga `Berjalan`, sedangkan wewenang verifikasi proyek menjadi **`Selesai`** dikunci khusus bagi **`Superadmin`** (`403 Forbidden` bagi `Admin`). Setelah berstatus `Selesai` (atau `Dibatalkan`), seluruh status proyek dan opsi pembatalan terkunci permanen demi menjaga validitas dasar penggajian tukang serta laporan usaha.
+
+---
+
+## DAFTAR PUSTAKA
+
+- Jawadekar, W. S. (2004). *Software Engineering: Principles and Practice* (1st ed.). New Delhi: Tata McGraw-Hill Publishing Company Limited.
+- Satzinger, J. W., Jackson, R. B., & Burd, S. D. (2007). *Systems Analysis and Design in a Changing World* (4th ed.). Canada: Thomson Course Technology.
+
+---
+
+## LAMPIRAN PRAKTIS: CHECKLIST PENGAMBILAN SCREENSHOT APLIKASI
+
+*(Jalankan aplikasi lokal lalu gunakan akun sample pada mode lokal: **`superadmin` / `password`** dan **`admin` / `password`** untuk mengambil seluruh tangkapan layar berikut sebelum menempelkannya pada slot yang tersedia di **Bab IV** dan menyusunnya ke `.docx`)*:
+
+| No | Kode Slot | Subbab | Akun & Rute URL | Skenario / Kondisi Layar yang Disarankan |
+| :---: | :---: | :---: | :--- | :--- |
+| 1 | `4.2a` | `4.2` | Guest — `GET /login` | Form login lengkap beserta kotak kredensial demo lokal `superadmin` / `admin`. |
+| 2 | `4.2b` | `4.2` | `superadmin` — `GET /dashboard` | Layar desktop penuh menampilkan *sidebar*, 4 kartu KPI, stok kritis, jadwal terdekat, dan POS terbaru. |
+| 3 | `4.2c` | `4.2` | `superadmin` — `GET /dashboard` | Mode mobile DevTools Chrome (~390px) memperlihatkan tombol cepat `+ Kasir (POS)` & `+ Borongan` atau *drawer* terbuka. |
+| 4 | `4.3a` | `4.3` | `superadmin` — `GET /borongan/{id}` | Buka detail `BRN-000002` (berstatus `Berjalan` & `Belum Lunas`) agar kontrol proyek, pelunasan, pembatalan, dan PDF tampak lengkap. |
+| 5 | `4.3b` | `4.3` | `admin` — `GET /dashboard` | Login sebagai `admin` untuk menunjukkan menu `Khusus Superadmin` tersembunyi di *sidebar* dan kartu ke-4 menjadi *Pengadaan Dalam Proses*. |
+| 6 | `4.5a` | `4.5` | `superadmin` — `/penggajian` atau `/borongan/{id}` | Klik `Tandai Dibayar` pada `GAJ-000002` atau `Batalkan Borongan` pada `BRN-000002` *(tanpa menekan Ya bila belum ingin mengubah data)* untuk memotret Modal Konfirmasi Global. |
+| 7 | `4.5b` | `4.5` | `superadmin` — `/borongan/{id}/pdf` atau `/penggajian/{id}/pdf` | Buka salah satu dokumen PDF (*Nota Borongan* `BRN-000001` atau *Slip Gaji* `GAJ-000001`) di browser. |
+| 8 | `4.6` | `4.6` | `superadmin` / `admin` — `GET /pelanggans` | Daftar pelanggan `PLG-XXXX` + bilah pencarian (bisa ditambah *crop* tombol *Inline Quick-Create Pelanggan* pada `/penjualan/create`). |
+| 9 | `4.7a` | `4.7` | `superadmin` / `admin` — `GET /pengadaan` | Kondisi stok kritis aktif (`BRG-0002`, `BRG-0004`) dengan *banner* merah + tombol `+ Buat Pengadaan Stok Kritis` & tabel `PGD-000001`. |
+| 10 | `4.7b` | `4.7` | `superadmin` / `admin` — `GET /pengiriman/create` | Buat jadwal sementara untuk `TRX` atau borongan baru pada tanggal yang sama dengan `JDW-000001` pukul `09:30` (agar muncul *banner* kuning ±1 jam + centang konfirmasi) atau `09:00` (blokir merah). |
+| 11 | `4.8` | `4.8` | `superadmin` — `GET /penggajian` | Tampak dropdown proyek `Selesai` (`BRN-000001`), form kiri, kartu tertunggak, tombol `Ubah Nominal` & `Tandai Dibayar` (`GAJ-000002`), dan badge terkunci `Dibayar` (`GAJ-000001`). |
+| 12 | `4.9a` | `4.9` | `superadmin` / `admin` — `GET /penjualan/create` | Tambahkan beberapa baris material, centang *"Perlu Pengiriman ke Lokasi Pelanggan?"*, isi biaya kirim, dan tangkap kalkulasi total *real-time*. |
+| 13 | `4.9b` | `4.9` | `superadmin` — `GET /laporan` | Pilih rentang tanggal yang mencakup 1 minggu terakhir agar seluruh 4 kartu KPI dan 4 tabel rekap terisi data sample (*seeded*). |
 
