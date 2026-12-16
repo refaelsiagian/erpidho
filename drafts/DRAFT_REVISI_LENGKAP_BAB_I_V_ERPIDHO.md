@@ -184,6 +184,26 @@ flowchart LR
     Sistem -->|"Daftar_Pesanan_Bahan"| Supplier
 ```
 
+**Versi Diagram Teks (ASCII) untuk Validasi Cepat:**
+
+```text
+[PENGELOLA TOKO] -- Data_Login, Data_Master, Data_Penjualan, Data_Borongan --------+
+(Superadmin      -- dtStatus_Pembatalan_Order, Input_Jadwal_Kirim, dtStatus_Jadwal +
+ & Admin)        -- Data_Gaji, dtKoreksi_Bayar_Gaji, Data_Pengadaan                +
+                 -- dtStatus_Pengadaan, Aksi_Pembatalan, Filter_Periode_Laporan    +
+                 <- Info_Login, Info_Data_Master, Info_Jadwal_Kirim ---------------+
+                 <- Rekap_Gaji_Tukang, Notif_Stok_Minimum -------------------------+
+                 <- Peringatan_Margin_Negatif, Laporan_Operasional ----------------+
+                                                                                   |
+                                                                                   v
+[PELANGGAN] -- Pesanan_Material, Pesanan_Borongan --> ( 0. Sistem Informasi Enterprise ) <-- Konfirmasi_Selesai --- [KARYAWAN TUKANG]
+[PELANGGAN] <- Nota_Penjualan, Nota_Borongan -------- (    ERPIDHO (Ridho Gipsum)      ) -- Slip_Gaji ------------> [KARYAWAN TUKANG]
+                                                                                   ^
+                                                                                   |
+                 [SUPPLIER] -- Nota_Pengadaan -------------------------------------+
+                 [SUPPLIER] <- Daftar_Pesanan_Bahan -------------------------------+
+```
+
 #### Kamus Data Sistem Informasi Enterprise ERPIDHO
 *Notasi: `=` terdiri dari; `+` dan; `[ A | B ]` pilihan salah satu; `{ ... }` perulangan; `( ... )` opsional.*
 *Seluruh nama aliran data pada DFD Level 0, DFD Level 1, dan DFD Level 2 Proses 1.0–6.0 terstandarisasi dan mengacu pada kamus data berikut.*
@@ -373,6 +393,71 @@ flowchart LR
     P6 -->|"Laporan_Operasional"| Pengelola
 ```
 
+**Versi Diagram Teks (ASCII) untuk Validasi Cepat:**
+
+```text
+[PENGELOLA TOKO (Superadmin & Admin)]
+  |
+  +---> Data_Login, Data_Master ------------------> ( 1.0 Mengelola Autentikasi ) <---> dtPengguna <---> [D1: Pengguna]
+  |<--- Info_Login, Info_Data_Master -------------- (     & Data Master         ) <---> dtMaterial <---> [D2: Material]
+  |                                                 (                           ) <---> dtPelanggan <--> [D3: Pelanggan]
+  |                                                 (                           ) <---> dtTukang <-----> [D4: Karyawan_Tukang]
+  |                                                 (                           ) <---> dtSupplier <---> [D13: Supplier]
+  |                                                 (                           ) <--- Info_Relasi_Master -- [D5: Transaksi_Penjualan]
+  |                                                 (                           ) <--- Info_Relasi_Master -- [D6: Detail_Penjualan]
+  |                                                 (                           ) <--- Info_Relasi_Master -- [D7: Pesanan_Borongan]
+  |                                                 (                           ) <--- Info_Relasi_Master -- [D8: Detail_Borongan]
+  |                                                 (                           ) <--- Info_Relasi_Master -- [D10: Penggajian_Tukang]
+  |                                                 (                           ) <--- Info_Relasi_Master -- [D11: Pengadaan]
+  |                                                 (                           ) <--- Info_Relasi_Master -- [D12: Detail_Pengadaan]
+  |
+  +---> Data_Penjualan, Data_Borongan, -----------> ( 2.0 Mengelola Penjualan   ) <--- Info_Stok_Harga ---------- [D2: Material]
+  |     dtStatus_Pembatalan_Order, Aksi_Pembatalan  (     & Pesanan Borongan    ) <--> dtMutasi_Stok,             [D2: Material]
+  |     [PELANGGAN] -- Pesanan_Material, ---------> (                           )      dtStok_Terbaru ---------->
+  |                    Pesanan_Borongan             (                           ) <--> dtPelanggan <------------> [D3: Pelanggan]
+  |     [PELANGGAN] <- Nota_Penjualan, -----------  (                           ) <--> Data_Penjualan <---------> [D5: Transaksi_Penjualan]
+  |                    Nota_Borongan                (                           ) ---> dtStatus_Pembatalan_Order -> [D5: Transaksi_Penjualan]
+  |                                                 (                           ) <--> dtDetail_Penjualan <-----> [D6: Detail_Penjualan]
+  |                                                 (                           ) <--> Data_Borongan <----------> [D7: Pesanan_Borongan]
+  |                                                 (                           ) ---> dtStatus_Pembatalan_Order -> [D7: Pesanan_Borongan]
+  |                                                 (                           ) <--> dtDetail_Borongan <------> [D8: Detail_Borongan]
+  |                                                 (                           ) ---> dtBatal_Jadwal_Terkait --> [D9: Jadwal_Pengirimen]
+  |
+  +---> Input_Jadwal_Kirim, dtStatus_Jadwal, -----> ( 3.0 Mengelola Penjadwalan ) <--- dtPelanggan -------------> [D3: Pelanggan]
+  |     Aksi_Pembatalan                             (     Pengiriman            ) <--- Info_Referensi_Kirim ----- [D5: Transaksi_Penjualan]
+  |<--- Info_Jadwal_Kirim ------------------------- (                           ) <--- Info_Referensi_Kirim ----- [D7: Pesanan_Borongan]
+  |                                                 (                           ) <--- Info_Referensi_Kirim,
+  |                                                 (                           )      dtJadwal_Bentrok,
+  |                                                 (                           )      Data_Jadwal_Kirim -------- [D9: Jadwal_Pengirimen]
+  |                                                 (                           ) ---> Data_Jadwal_Kirim,
+  |                                                 (                           )      dtStatus_Jadwal ---------> [D9: Jadwal_Pengirimen]
+  |
+  +---> Data_Gaji, dtKoreksi_Bayar_Gaji ----------> ( 4.0 Mengelola Penggajian  ) <--- dtPelanggan -------------- [D3: Pelanggan]
+  |<--- Rekap_Gaji_Tukang ------------------------- (     Tukang                ) <--- dtProyek_Selesai --------- [D7: Pesanan_Borongan]
+  |     [KARYAWAN TUKANG] -- Konfirmasi_Selesai --> (                           ) <--- dtTukang_Aktif ----------- [D4: Karyawan_Tukang]
+  |     [KARYAWAN TUKANG] <- Slip_Gaji ------------ (                           ) <--- dtCek_Duplikasi_Gaji,
+  |                                                 (                           )      dtGaji_Tersimpan --------- [D10: Penggajian_Tukang]
+  |                                                 (                           ) ---> dtGaji_Tersimpan,
+  |                                                 (                           )      dtKoreksi_Bayar_Gaji ----> [D10: Penggajian_Tukang]
+  |
+  +---> Data_Pengadaan, dtStatus_Pengadaan, ------> ( 5.0 Mengelola Pengadaan   ) <--- dtStok_Kritis ------------ [D2: Material]
+  |     Aksi_Pembatalan                             (     & Pemantauan Stok     ) ---> dtUpdate_Stok_Harga_Beli -> [D2: Material]
+  |<--- Notif_Stok_Minimum, ----------------------- (                           ) <--- dtSupplier_Valid --------- [D13: Supplier]
+  |     Peringatan_Margin_Negatif                   (                           ) <--> Data_Pengadaan,
+  |     [SUPPLIER] -------- Nota_Pengadaan -------> (                           )      dtStatus_Pengadaan <-----> [D11: Pengadaan]
+  |     [SUPPLIER] <------- Daftar_Pesanan_Bahan -- (                           ) <--> dtDetail_Pengadaan <-----> [D12: Detail_Pengadaan]
+  |
+  +---> Filter_Periode_Laporan -------------------> ( 6.0 Mengelola Pelaporan   ) <--- dtStok_Semua_Material ---- [D2: Material]
+  |<--- Laporan_Operasional ----------------------- (     Operasional           ) <--- dtPelanggan -------------- [D3: Pelanggan]
+                                                    (                           ) <--- dtTukang_Aktif ----------- [D4: Karyawan_Tukang]
+                                                    (                           ) <--- dtTransaksi_Periode ------ [D5: Transaksi_Penjualan]
+                                                    (                           ) <--- dtTransaksi_Periode,
+                                                    (                           )      dtProyek_Selesai --------- [D7: Pesanan_Borongan]
+                                                    (                           ) <--- dtGaji_Periode ----------- [D10: Penggajian_Tukang]
+                                                    (                           ) <--- dtPengadaan_Periode ------ [D11: Pengadaan]
+                                                    (                           ) <--- dtSupplier_Valid --------- [D13: Supplier]
+```
+
 ---
 
 ### 3.2.3 DFD Level 2 untuk Seluruh Proses (1.0 – 6.0)
@@ -426,6 +511,32 @@ flowchart LR
     D10 -->|"Info_Relasi_Master"| P14
     D11 -->|"Info_Relasi_Master"| P14
     P14 -->|"Info_Data_Master"| Pengelola
+```
+
+**Versi Diagram Teks (ASCII) Proses 1.0:**
+
+```text
+[PENGELOLA TOKO]
+  |
+  +---> Data_Login -------------------> ( 1.1 Autentikasi Login & Validasi Peran ) <--- dtPengguna -- [D1: Pengguna]
+  |<--- Info_Login -------------------- (                                        )
+  |
+  +---> dtPelanggan ------------------> ( 1.2 Pengelolaan Data Pelanggan         ) <--> dtPelanggan - [D3: Pelanggan]
+  |<--- Info_Data_Master -------------- (                                        ) <--- Info_Relasi_Master - [D5: Transaksi_Penjualan]
+  |                                     (                                        ) <--- Info_Relasi_Master - [D7: Pesanan_Borongan]
+  |
+  +---> dtMaterial -------------------> ( 1.3 Pemantauan & Pengelolaan Material  ) <--> dtMaterial -- [D2: Material]
+  |<--- Info_Data_Master -------------- (                                        ) <--- Info_Relasi_Master - [D6: Detail_Penjualan]
+  |                                     (                                        ) <--- Info_Relasi_Master - [D8: Detail_Borongan]
+  |                                     (                                        ) <--- Info_Relasi_Master - [D12: Detail_Pengadaan]
+  |
+  +---> dtTukang, dtSupplier, --------> ( 1.4 Pengelolaan Master Tukang,         ) <--> dtTukang ---- [D4: Karyawan_Tukang]
+  |     dtPengguna                      (     Supplier & Pengguna                ) <--> dtSupplier -- [D13: Supplier]
+  |<--- Info_Data_Master -------------- (                                        ) <--> dtPengguna -- [D1: Pengguna]
+                                        (                                        ) <--- Info_Relasi_Master - [D5: Transaksi_Penjualan]
+                                        (                                        ) <--- Info_Relasi_Master - [D7: Pesanan_Borongan]
+                                        (                                        ) <--- Info_Relasi_Master - [D10: Penggajian_Tukang]
+                                        (                                        ) <--- Info_Relasi_Master - [D11: Pengadaan]
 ```
 
 #### B. DFD Level 2 Proses 2.0 (Mengelola Penjualan & Pesanan Borongan)
@@ -483,6 +594,48 @@ flowchart LR
     P26 -->|"Nota_Penjualan, Nota_Borongan"| Pelanggan
 ```
 
+**Versi Diagram Teks (ASCII) Proses 2.0:**
+
+```text
+[PENGELOLA TOKO] -- Data_Penjualan, Data_Borongan ---+
+                                                     v
+[PELANGGAN] ------- Pesanan_Material, -------------> ( 2.1 Validasi Pelanggan,  ) <---> dtPelanggan --- [D3: Pelanggan]
+                    Pesanan_Borongan                 (     Material Unik & Stok ) <--- Info_Stok_Harga - [D2: Material]
+                                                        |                     |
+                               dtPesanan_Material_Valid |                     | dtPesanan_Borongan_Valid
+                                                        v                     v
+                                     ( 2.2 Pencatatan Transaksi )     ( 2.3 Pencatatan Pesanan )
+                                     (     Penjualan (POS)      )     (     Paket Borongan     )
+                                       |         |         |            |         |         |
+[D5: Transaksi_Penjualan] <-- Data_Penjualan ----+         |            |         |         +-- Data_Borongan -----> [D7: Pesanan_Borongan]
+[D6: Detail_Penjualan]    <-- dtDetail_Penjualan-+         |            |         |         +-- dtDetail_Borongan -> [D8: Detail_Borongan]
+                                                 |         v            v         |
+                                                 |  ( 2.4 Pemotongan &  )         |
+                                                 |  (  Pemulihan Stok   )         |
+                                  dtMutasi_Stok  +->|                  |<-+ dtMutasi_Stok
+                                dtNota_Jual_Siap |         |                      | dtNota_Borongan_Siap
+                                                 |         ^                      |
+                                                 |         | dtMutasi_Stok,       |
+                                                 |         | dtStok_Terbaru       |
+                                                 |         v                      |
+                                                 |   [D2: Material]               |
+                                                 |                                |
+                                                 +--> ( 2.6 Penerbitan Nota PDF ) <-+
+                                                        |
+                                                        v Nota_Penjualan, Nota_Borongan
+                                                   [PELANGGAN]
+
+-------------------------------------------------------------------------------------------------------------------
+Alur Pembatalan & Koreksi Lunas (Sub-Proses 2.5):
+[PENGELOLA TOKO] -- Aksi_Pembatalan, dtStatus_Pembatalan_Order --> ( 2.5 Pembatalan Pesanan & Koreksi Lunas (Superadmin) )
+                                                                     |    |    |    |    |
+  [D5: Transaksi_Penjualan] <-- dtStatus_Pembatalan_Order -----------+    |    |    |    +--> dtMutasi_Stok ---------> (2.4)
+  [D5: Transaksi_Penjualan] --- Data_Penjualan --------------------> (2.5)|    |    +-------> dtBatal_Jadwal_Terkait -> [D9: Jadwal_Pengirimen]
+  [D6: Detail_Penjualan]    --- dtDetail_Penjualan ----------------> (2.5)|    +--> dtStatus_Pembatalan_Order --------> [D7: Pesanan_Borongan]
+  [D7: Pesanan_Borongan]    --- Data_Borongan ---------------------> (2.5)|
+  [D8: Detail_Borongan]     --- dtDetail_Borongan -----------------> (2.5)+
+```
+
 #### C. DFD Level 2 Proses 3.0 (Mengelola Penjadwalan Pengiriman)
 
 ```mermaid
@@ -516,6 +669,21 @@ flowchart LR
     Pengelola -->|"dtStatus_Jadwal, Aksi_Pembatalan"| P34
     D9 -->|"Data_Jadwal_Kirim"| P34
     P34 -->|"dtStatus_Jadwal"| D9
+```
+
+**Versi Diagram Teks (ASCII) Proses 3.0:**
+
+```text
+[PENGELOLA TOKO] -- Input_Jadwal_Kirim --> ( 3.1 Validasi Referensi ) -- dtJadwal_Valid --> ( 3.2 Pemeriksaan Bentrok ) -- dtJadwal_Terkonfirmasi --> ( 3.3 Simpan Jadwal & )
+                                           (     Pesanan Aktif      )                       (     Jadwal 2 Tingkat    )                              (     Catatan Bentrok )
+                                              ^       ^       ^                                ^                 |                                       |              |
+[D3: Pelanggan]           -- dtPelanggan -----+       |       |                                |                 | Info_Jadwal_Kirim                       |              | Info_Jadwal_Kirim
+[D5: Transaksi_Penjualan] -- Info_Referensi_Kirim ----+       |                                | dtJadwal_Bentrok v                                      v              v
+[D7: Pesanan_Borongan]    -- Info_Referensi_Kirim ------------+                                +-------- [D9: Jadwal_Pengirimen] <--- Data_Jadwal_Kirim ---+     [PENGELOLA TOKO]
+                                                                                                                  ^      ^
+                                                                                             Info_Referensi_Kirim |      | Data_Jadwal_Kirim / dtStatus_Jadwal
+                                                                                                  (ke 3.1) -------+      v
+[PENGELOLA TOKO] -- dtStatus_Jadwal, Aksi_Pembatalan --> ( 3.4 Kontrol Status Kirim & Pembatalan Jadwal ) <--------------+
 ```
 
 #### D. DFD Level 2 Proses 4.0 (Mengelola Penggajian Tukang)
@@ -554,6 +722,29 @@ flowchart LR
     D3 -->|"dtPelanggan"| P44
     P44 -->|"Slip_Gaji"| Tukang
     P44 -->|"Rekap_Gaji_Tukang"| Superadmin
+```
+
+**Versi Diagram Teks (ASCII) Proses 4.0:**
+
+```text
+[SUPERADMIN] ------ Data_Gaji -----------> ( 4.1 Validasi Proyek Selesai, ) -- dtPenugasan_Gaji_Valid --> ( 4.2 Pencatatan Penugasan & )
+[KARYAWAN TUKANG] - Konfirmasi_Selesai --> (     Tukang Aktif & Anti-Dup  )                               (     Nominal Gaji Manual    )
+                                              ^        ^        ^                                                         |
+[D7: Pesanan_Borongan]  -- dtProyek_Selesai --+        |        |                                                         | dtGaji_Tersimpan
+[D4: Karyawan_Tukang]   -- dtTukang_Aktif -------------+        |                                                         v
+[D10: Penggajian_Tukang]- dtCek_Duplikasi_Gaji -----------------+                                            [D10: Penggajian_Tukang]
+                                                                                                               ^       |         |
+[SUPERADMIN] -- dtKoreksi_Bayar_Gaji --> ( 4.3 Edit Nominal/Catatan & Konfirmasi Pembayaran Gaji ) -- dtKoreksi_Bayar_Gaji -> [D10]
+                                           ^                                                                                  |
+                                           +------------------------- dtGaji_Tersimpan ---------------------------------------+
+                                                                                                                              | dtGaji_Tersimpan
+                                                                                                                              v
+[D4: Karyawan_Tukang]  -- dtTukang_Aktif ------------------------------------------------------------------------------> ( 4.4 Penerbitan Slip Gaji PDF & )
+[D7: Pesanan_Borongan] -- dtProyek_Selesai ----------------------------------------------------------------------------> (     Rekap Tertunggak         )
+[D3: Pelanggan]        -- dtPelanggan --------------------------------------------------------------------------------->   |                 |
+                                                                                                                 Slip_Gaji |                 | Rekap_Gaji_Tukang
+                                                                                                                           v                 v
+                                                                                                                [KARYAWAN TUKANG]      [SUPERADMIN]
 ```
 
 #### E. DFD Level 2 Proses 5.0 (Mengelola Pengadaan & Pemantauan Stok)
@@ -596,6 +787,24 @@ flowchart LR
     P54 -->|"Daftar_Pesanan_Bahan"| Supplier
 ```
 
+**Versi Diagram Teks (ASCII) Proses 5.0:**
+
+```text
+[D2: Material] -- dtStok_Kritis --> ( 5.1 Pemantauan Stok Minimum & Pre-Fill Kritis ) -- Notif_Stok_Minimum --> [PENGELOLA TOKO]
+
+[PENGELOLA TOKO] -- Data_Pengadaan --> ( 5.2 Pembuatan Pesanan Pengadaan ke Supplier ) -- Data_Pengadaan ---------> [D11: Pengadaan]
+[D13: Supplier]  -- dtSupplier_Valid-> (                                             ) -- dtDetail_Pengadaan -----> [D12: Detail_Pengadaan]
+
+[SUPPLIER] ------- Nota_Pengadaan ------> ( 5.3 Konfirmasi Penerimaan Barang ) <--> dtStatus_Pengadaan ---------> [D11: Pengadaan]
+[PENGELOLA TOKO] - dtStatus_Pengadaan --> (     & Update Stok/Harga          ) <--- dtDetail_Pengadaan ----------- [D12: Detail_Pengadaan]
+[PENGELOLA TOKO] <- Peringatan_Margin_Negatif -- (                           ) ---> dtUpdate_Stok_Harga_Beli ---> [D2: Material]
+
+[PENGELOLA TOKO] -- Aksi_Pembatalan ----> ( 5.4 Pembatalan PO (Superadmin)   ) <--- Data_Pengadaan ------------- [D11: Pengadaan]
+[SUPPLIER] <------- Daftar_Pesanan_Bahan- (     & Cetak Daftar Pesanan PDF   ) <--> dtStatus_Pengadaan -------> [D11: Pengadaan]
+                                                                               <--- dtDetail_Pengadaan --------- [D12: Detail_Pengadaan]
+                                                                               <--- dtSupplier_Valid ----------- [D13: Supplier]
+```
+
 #### F. DFD Level 2 Proses 6.0 (Mengelola Pelaporan Operasional)
 
 ```mermaid
@@ -635,6 +844,31 @@ flowchart LR
     P62 -->|"Laporan_Pengadaan_Diterima, Laporan_Gaji_Dibayar"| P64
     P63 -->|"Laporan_Stok_Material"| P64
     P64 -->|"Laporan_Operasional"| Superadmin
+```
+
+**Versi Diagram Teks (ASCII) Proses 6.0:**
+
+```text
+[SUPERADMIN] -- Filter_Periode_Laporan --> ( 6.1 Validasi Periode & Rekap   ) <--- dtTransaksi_Periode ------ [D5: Transaksi_Penjualan]
+  |                                        (     Pemasukan Lunas / Piutang  ) <--- dtTransaksi_Periode ------ [D7: Pesanan_Borongan]
+  |                                           |                               <--- dtPelanggan -------------- [D3: Pelanggan]
+  |                                           +-- Laporan_Penjualan_Lunas ---------+
+  |                                                                                |
+  +------------ Filter_Periode_Laporan --> ( 6.2 Rekap Pengadaan Diterima   ) <----|-- dtPengadaan_Periode -- [D11: Pengadaan]
+  |                                        (     & Gaji Dibayar             ) <----|-- dtSupplier_Valid ----- [D13: Supplier]
+  |                                           |                               <----|-- dtGaji_Periode ------- [D10: Penggajian_Tukang]
+  |                                           +-- Laporan_Pengadaan_Diterima, ----+|-- dtTukang_Aktif ------- [D4: Karyawan_Tukang]
+  |                                               Laporan_Gaji_Dibayar            ||-- dtProyek_Selesai ----- [D7: Pesanan_Borongan]
+  |                                                                               v|
+  |                                        ( 6.3 Rekap Kondisi Sisa Stok    ) <--- dtStok_Semua_Material ---- [D2: Material]
+  |                                           |                                    |
+  |                                           +-- Laporan_Stok_Material -------+   |
+  |                                                                            v   v
+  +------------ Filter_Periode_Laporan -----------------------------------> ( 6.4 Penyusunan Laporan Web & )
+                                                                            (     Ekspor Laporan PDF     )
+                                                                                       |
+                                                                                       v Laporan_Operasional
+                                                                                 [SUPERADMIN]
 ```
 
 ---
@@ -870,6 +1104,79 @@ erDiagram
 
     PESANAN_BORONGANS ||--o{ PENGGAJIAN_TUKANGS : "menghasilkan"
     KARYAWAN_TUKANGS ||--o{ PENGGAJIAN_TUKANGS : "menerima"
+```
+
+**Versi Diagram Teks (ASCII) ERD untuk Validasi Cepat:**
+
+```text
++-------------------------------------+       +------------------------------------------+       +-----------------------------------+
+| pelanggans                          |       | users                                    |       | suppliers                         |
++-------------------------------------+       +------------------------------------------+       +-----------------------------------+
+| PK id : bigint                      |       | PK id : bigint                           |       | PK id : bigint                    |
+| UK kode_pelanggan : string          |       | UK kode_user : string                  |       | UK kode_supplier : string         |
+|    nama_pelanggan, no_telepon,      |       |    nama_lengkap, username (UK),          |       |    nama_supplier, no_telepon,     |
+|    alamat                           |       |    password, role, remember_token        |       |    alamat, keterangan             |
++---------+-------------------+-------+       +------+--------------------+--------------+       +-----------------+-----------------+
+          |                   |                      |                    |              |                         |
+     || (memesan)        |o (melakukan)     || (mencatat_borongan)        |              | (mencatat_pengadaan)    || (memasok)
+          |                   |                      |         || (mencatat_penjualan)   |                         |
+          v o{                v o{                   v o{                 v o{           v o{                      v o{
++-----------------------------------+     +---------------------------------------+     +-----------------------------------+
+| pesanan_borongans                 |     | transaksi_penjualans                  |     | pengadaans                        |
++-----------------------------------+     +---------------------------------------+     +-----------------------------------+
+| PK id : bigint                    |     | PK id : bigint                        |     | PK id : bigint                    |
+| UK kode_borongan : string         |     | UK kode_transaksi : string            |     | UK kode_pengadaan : string        |
+| FK pelanggan_id, user_id          |     | FK pelanggan_id (null), user_id       |     | FK user_id, supplier_id           |
+|    tanggal_mulai, tanggal_target, |     |    tanggal, perlu_pengiriman,         |     |    tanggal_pesan, tanggal_terima, |
+|    lokasi_proyek, biaya_jasa,     |     |    biaya_pengiriman, total_bayar,     |     |    total_pengadaan,               |
+|    biaya_pengiriman, total_biaya, |     |    metode_bayar, status_pembayaran,   |     |    status_penerimaan              |
+|    metode_bayar, status_pembayaran|     |    tanggal_lunas                      |     +-----------------+-----------------+
+|    tanggal_lunas, status_proyek   |     +-------+-----------------------+-------+                       |
++---+---+-----------------------+---+             |                       |                               || (merinci)
+    |   |                       |                 |                       |                               |
+    |   |                       |            || (memuat)             || (dijadwalkan_kirim)               v |{
+    |   |                       |                 |                       |             +-----------------------------------+
+    |   |                       |                 v |{                    v o|          | detail_pengadaans                 |
+    |   |                  || (diantar_via)  +--------------------------+-------------+ +-----------------------------------+
+    |   |                       +----------> | jadwal_pengirimen                      | | PK id : bigint                    |
+    |   |                                    +----------------------------------------+ | FK pengadaan_id, material_id      |
+    |   |                                    | PK id : bigint | UK kode_jadwal        | |    jumlah_pesan,                  |
+    |   |                                    | FK transaksi_penjualan_id (null)       | |    harga_beli_satuan, subtotal    |
+    |   |                                    | FK pesanan_borongan_id (null)          | +-----------------+-----------------+
+    |   |                                    |    alamat_pengiriman, tanggal_kirim,   |                   ^ o{
+    |   |                                    |    jam_kirim, biaya_pengiriman,        |                   | (dipesan_pada)
+    |   |                                    |    status_pengiriman, catatan_bentrok  |                   |
+    |   |                                    +----------------------------------------+                   |
+    |   |                                    +-----------------------------------+                        |
+    |   +--- || (menggunakan) -------------> | detail_borongans                  |      +-----------------+-----------------+
+    |                                        +-----------------------------------+      | materials                         |
+    |                                        | PK id : bigint                    |      +-----------------------------------+
+    |                                        | FK pesanan_borongan_id,material_id| <--- | PK id : bigint | UK kode_barang   |
+    |                                        |    jumlah_material, harga_satuan, |      |    nama_barang, kategori, satuan, |
+    |                                        |    subtotal_material              | <--- |    harga_beli, harga_jual,        |
+    |                                        +-----------------------------------+  ||  |    stok_sisa, batas_minimum       |
+    |                                        +-----------------------------------+  |   +-----------------------------------+
+    |                                        | detail_penjualans                 | -+ (tercatat_di -> ||--o{)
+    |                                        +-----------------------------------+
+    |                                        | PK id : bigint | FK material_id   | (detail_borongans -> dialokasikan_ke ||--o{)
+    |                                        | FK transaksi_penjualan_id         |
+    |                                        |    jumlah, harga_satuan, subtotal |
+    |                                        +-----------------------------------+
+    |
+    +--- || (menghasilkan) ---> o{ +-----------------------------------+ o{ <--- || (menerima) --- +-------------------------------+
+                                   | penggajian_tukangs                |                            | karyawan_tukangs              |
+                                   +-----------------------------------+                            +-------------------------------+
+                                   | PK id, UK kode_gaji               |                            | PK id, UK kode_tukang         |
+                                   | FK karyawan_tukang_id             |                            |    nama_tukang, no_telepon,   |
+                                   | FK pesanan_borongan_id            |                            |    status_karyawan            |
+                                   |    tanggal_diproses, total_gaji,  |                            +-------------------------------+
+                                   |    tanggal_dibayar, status_bayar, |
+                                   |    catatan                        |
+                                   +-----------------------------------+
+
+Keterangan Notasi Crow's Foot:
+  ||--o{ : Satu wajib berelasi dengan nol atau banyak      |o--o{ : Nol/satu opsional berelasi dengan nol atau banyak
+  ||--|{ : Satu wajib berelasi dengan satu atau banyak     ||--o| : Satu wajib berelasi dengan nol atau satu
 ```
 
 > **Catatan Konvensi Skema:**
@@ -1149,6 +1456,59 @@ flowchart TD
     HapusSukses --> Selesai
 ```
 
+**Versi Diagram Teks (ASCII) 4.3.1:**
+
+```text
+( Mulai: Buka /login )
+  |
+  v
+[ Isi username, password, dan opsi Ingat saya ] <-------------------+
+  |                                                                 |
+  v                                                                 |
+{ Percobaan <= 10 kali per menit? } --[Tidak]--> [ Blokir HTTP 429 ]|-------> ( Selesai )
+  | [Ya]                                                            |           ^   ^   ^
+  v                                                                 |           |   |   |
+{ Kredensial & Bcrypt valid? } -------[Tidak]--> [ Galat di /login ]+           |   |   |
+  | [Ya]                                                                        |   |   |
+  v                                                                             |   |   |
+[ Regenerasi sesi & muat peran user ] -> [ Masuk /dashboard sesuai peran ]      |   |   |
+  |                                                                             |   |   |
+  v                                                                             |   |   |
+{ Kelola Data Master? } --------[Tidak]-----------------------------------------+   |   |
+  | [Ya]                                                                            |   |
+  v                                                                                 |   |
+{ Pilih Data Pelanggan? } ------[Ya]---> [ Buka /pelanggans ] ----+                 |   |
+  | [Tidak]                                                       |                 |   |
+  v                                                               v                 |   |
+{ Pilih Data Material? } -------[Ya]---> { Peran Superadmin? }    |                 |   |
+  | [Tidak]                                | [Ya]                 |                 |   |
+  |                                        v                      |                 |   |
+  |                                      [ /materials CRUD ] -----+                 |   |
+  |                                        | [Tidak]              |                 |   |
+  |                                        v                      |                 |   |
+  |                                      [ /materials read-only ] |                 |   |
+  |                                        |                      |                 |   |
+  |                                        v                      |                 |   |
+  |                                      { Akses rute mutasi? } --|---[Tidak]-------+   |
+  |                                        | [Ya]                 |                     |
+  |                                        v                      |                     |
+  |                                      [ HTTP 403 Forbidden ] --|---------------------+
+  v                                                               |                     |
+{ Peran Superadmin untuk Tukang/Supplier/Pengguna? } --[Tidak]----|---------------------+
+  | [Ya]                                                          |                     |
+  v                                                               v                     |
+[ Buka /tukangs, /suppliers, atau /pengguna ] ---------> { Pilih aksi Hapus? }          |
+                                                           | [Tidak] -> [ Simpan Data ]-+
+                                                           | [Ya]                       |
+                                                           v                            |
+                                                         [ Modal Global Hapus ]         |
+                                                           |                            |
+                                                           v                            |
+                                                         { Ada relasi / akun sendiri? } |
+                                                           |--[Ya]----> [ Tolak Hapus ]-+
+                                                           +--[Tidak]-> [ Hapus Sukses ]+
+```
+
 ### 4.3.2 Penjualan Langsung / POS (`FR-02`)
 Buka **Penjualan Langsung (POS)** (`/penjualan`) → Klik **`+ Transaksi Baru`** (`/penjualan/create`) → Pilih *Pelanggan Umum*, pelanggan terdaftar, atau **`+ Pelanggan Baru`** secara *inline* → Tambahkan baris material unik (`distinct`) & `jumlah` → Centang *"Perlu Pengiriman?"* & isi `biaya_pengiriman` bila diantar → Pilih `metode_bayar`, `status_pembayaran` (`Lunas`/`Belum Lunas`), & `tanggal_lunas` → Simpan (stok terpotong atomik) → Pada halaman detail (`/penjualan/{id}`), pengguna melalui urutan pertanyaan keputusan untuk **Unduh Nota PDF**, **Jadwalkan Pengiriman**, **Ubah Status Pembayaran**, atau **Batalkan Transaksi** (khusus `Superadmin`) hingga **Selesai**.
 
@@ -1202,6 +1562,49 @@ flowchart TD
     ModalBatal --> Selesai
     CekBatal -->|"Tidak"| Selesai
     TanyaBatal -->|"Tidak"| Selesai
+```
+
+**Versi Diagram Teks (ASCII) 4.3.2:**
+
+```text
+( Mulai: Buka /penjualan ) -> [ Klik + Transaksi Baru /penjualan/create ]
+  |
+  v
+{ Tambah Pelanggan Baru inline? } --[Ya]--> [ Isi nama_pelanggan_baru, telepon, alamat ] --+
+  | [Tidak]                                                                                |
+  v                                                                                        v
+{ Pilih pelanggan terdaftar? } -----[Ya]--> [ Pilih pelanggan_id ] ----------------------> [ Tambah baris material unik & jumlah ] <--+
+  | [Tidak]                                                                                ^                                          |
+  +---------------------------------------> [ Kosongkan: Pelanggan Umum ] -----------------+                                          |
+  |                                                                                                                                   |
+  v                                                                                                                                   |
+{ Centang Perlu Pengiriman? } --[Ya]----> [ Isi biaya_pengiriman >= 0 ] ---+                                                          |
+  | [Tidak]                                                                v                                                          |
+  +-----------------------------[Tidak]--> [ Set biaya_pengiriman = 0 ] -> [ Isi metode_bayar, status, tanggal_lunas & Simpan ]       |
+                                                                             |                                                        |
+                                                                             v                                                        |
+                                                                           { Material distinct & stok cukup? } --[Tidak]-> [ Galat ]--+
+                                                                             | [Ya]
+                                                                             v
+                                                                           [ Buat TRX-XXXXXX, potong stok & buka /penjualan/id ]
+                                                                             |
+  +--------------------------------------------------------------------------+
+  v
+{ Unduh Nota Penjualan PDF? } --------[Ya]--> [ Unduh Nota Penjualan PDF ] ------+
+  | [Tidak] <--------------------------------------------------------------------+
+  v
+{ Jadwalkan pengiriman sekarang? } ---[Ya]--> { Perlu kirim, aktif & blm ada? } --[Ya]--> [ Buka /pengiriman/create ] --> ( Selesai )
+  | [Tidak]                                     | [Tidak]                                                                     ^
+  +<--------------------------------------------+                                                                             |
+  v                                                                                                                           |
+{ Ubah status pembayaran? } ----------[Ya]--> { Status saat ini Belum Lunas? } --[Ya]--> [ Modal + tanggal_lunas -> Lunas ] --+     |
+  | [Tidak]                                     | [Tidak] -> { Peran Superadmin? } --[Ya]--> [ Modal -> Belum Lunas ] --------+     |
+  |                                                            | [Tidak]                                                      |     |
+  +<-----------------------------------------------------------+<-------------------------------------------------------------+     |
+  v                                                                                                                                 |
+{ Batalkan transaksi POS? } ----------[Ya]--> { Superadmin & belum Dibatalkan? } --[Ya]--> [ Modal -> Dibatalkan, pulihkan ] -> ( Selesai )
+  | [Tidak]                                     | [Tidak]                                                                           ^
+  +---------------------------------------------+-----------------------------------------------------------------------------------+
 ```
 
 ### 4.3.3 Pesanan Paket Borongan (`FR-02`)
@@ -1259,6 +1662,46 @@ flowchart TD
     TanyaBatalBrn -->|"Tidak"| Selesai
 ```
 
+**Versi Diagram Teks (ASCII) 4.3.3:**
+
+```text
+( Mulai: Buka /borongan ) -> [ Klik + Pesanan Borongan /borongan/create ]
+  |
+  v
+{ Tambah Pelanggan Baru inline? } --[Ya]--> [ Isi nama_pelanggan_baru wajib, telepon, alamat ] --+
+  | [Tidak]                                                                                      v
+  +---------------------------------------> [ Pilih pelanggan_id terdaftar wajib ] ------------> [ Isi tgl mulai/target, lokasi, jasa/kirim, bayar & material ] <--+
+                                                                                                   |                                                               |
+                                                                                                   v                                                               |
+                                                                                                 { Validasi pelanggan, tgl, distinct & stok lolos? } --[Tidak]-----+
+                                                                                                   | [Ya]
+                                                                                                   v
+                                                                                                 [ Buat BRN-XXXXXX Menunggu, potong stok & buka /borongan/id ]
+                                                                                                   |
+  +------------------------------------------------------------------------------------------------+
+  v
+{ Unduh Nota Borongan PDF? } ------[Ya]--> [ Unduh Nota Borongan PDF ] ---+
+  | [Tidak] <-------------------------------------------------------------+
+  v
+{ Jadwalkan pengiriman proyek? } --[Ya]--> { Menunggu/Berjalan & blm ada? } --[Ya]--> [ Buka /pengiriman/create ] --> ( Selesai )
+  | [Tidak]                                  | [Tidak]                                                                    ^
+  +<-----------------------------------------+                                                                            |
+  v                                                                                                                       |
+{ Ubah status pembayaran? } -------[Ya]--> { Belum Lunas? } --[Ya]--> [ Modal + tanggal_lunas -> Lunas ] ------+          |
+  | [Tidak]                                  | [Tidak] -> { Superadmin? } --[Ya]--> [ Modal -> Belum Lunas ] --+          |
+  |                                                         | [Tidak]                                          |          |
+  +<--------------------------------------------------------+<-------------------------------------------------+          |
+  v                                                                                                                       |
+{ Perbarui status proyek? } -------[Ya]--> { Target Selesai? } --[Tidak]--> [ Modal -> Berjalan ] -------------+          |
+  | [Tidak]                                  | [Ya] -> { Superadmin? } --[Ya]--> [ Modal -> Selesai & link gaji ] --------+
+  |                                                      | [Tidak] ------> [ Tolak HTTP 403 ] ----------------------------+
+  +<-----------------------------------------------------------------------------------------------------------+          |
+  v                                                                                                                       |
+{ Batalkan pesanan borongan? } ----[Ya]--> { Superadmin & Menunggu/Berjalan? } --[Ya]--> [ Modal -> Dibatalkan & pulih ] -+
+  | [Tidak]                                  | [Tidak]                                                                    |
+  +------------------------------------------+----------------------------------------------------------------------------+
+```
+
 ### 4.3.4 Penjadwalan Pengiriman (`FR-03`)
 Buka **Jadwal Pengiriman** (`/pengiriman`) → Klik **`+ Jadwalkan Pengiriman`** (atau masuk dari Detail POS/Borongan) → Pilih referensi aktif yang belum terjadwal & isi waktu pengiriman → Validasi waktu dan cek bentrok 2 tingkat (`0` menit blokir mutlak; `<= 60` menit konfirmasi `catatan_bentrok`) → Pada daftar `/pengiriman`, pengguna melalui urutan pertanyaan keputusan untuk **`Mulai Kirim`**, **`Tandai Selesai`**, atau **`Batalkan`** (khusus `Superadmin`) hingga **Selesai**.
 
@@ -1298,6 +1741,40 @@ flowchart TD
     ModalBatalKrm --> Selesai
     CekBatalKrm -->|"Tidak"| Selesai
     TanyaBatalKrm -->|"Tidak"| Selesai
+```
+
+**Versi Diagram Teks (ASCII) 4.3.4:**
+
+```text
+( Mulai: Buka /pengiriman ) -> [ Klik + Jadwalkan Pengiriman /pengiriman/create ]
+  |
+  v
+[ Pilih referensi aktif, biaya read-only, isi alamat, tanggal & jam kirim ] <-------------------+
+  |                                                                                            |
+  v                                                                                            |
+{ Tanggal >= hari ini & jam hari ini >= sekarang? } --[Tidak]--> [ Galat waktu tidak valid ] --+
+  | [Ya]                                                                                       |
+  v                                                                                            |
+{ Bentrok tepat waktu selisih 0 menit? } -------------[Ya]-----> [ Blokir Mutlak + detail ] ---+
+  | [Tidak]                                                                                    |
+  v                                                                                            |
+{ Selisih <= 60 menit dengan jadwal aktif? } --[Ya]--> { Centang confirm_buffer_warning? }     |
+  | [Tidak]                                              | [Tidak] -> [ Banner + checkbox ] ---+
+  |                                                      | [Ya]
+  v                                                      v
+[ Buat JDW-XXXXXX Terjadwal ]              [ Buat JDW-XXXXXX + simpan catatan_bentrok <= 255 ]
+  |                                                      |
+  +------------------------------------------------------+
+  v
+{ Ubah status Terjadwal -> Dikirim? } --[Ya]--> [ Modal Mulai Kirim -> Status Dikirim ] --+
+  | [Tidak] <-----------------------------------------------------------------------------+
+  v
+{ Ubah status Dikirim -> Selesai? } ----[Ya]--> [ Modal Tandai Selesai -> Terkunci Selesai ] --> ( Selesai )
+  | [Tidak]                                                                                          ^
+  v                                                                                                  |
+{ Batalkan jadwal pengiriman? } --------[Ya]--> { Superadmin & Terjadwal/Dikirim? } --[Ya]--> [ Modal -> Dibatalkan ] -+
+  | [Tidak]                                       | [Tidak]                                                            |
+  +-----------------------------------------------+--------------------------------------------------------------------+
 ```
 
 ### 4.3.5 Penggajian Tukang (`FR-04`, Khusus `Superadmin`)
@@ -1341,6 +1818,40 @@ flowchart TD
     TanyaSlipPDF -->|"Tidak"| Selesai
 ```
 
+**Versi Diagram Teks (ASCII) 4.3.5:**
+
+```text
+( Mulai: Buka /penggajian ) -> { Peran Superadmin? } --[Tidak]--> [ Ditolak HTTP 403 Forbidden ] ----------> ( Selesai )
+                                 | [Ya]                                                                         ^
+                                 v                                                                              |
+                               [ Tampil Form Input Gaji (kiri) & Rekap Slip (kanan) ]                           |
+                                 |                                                                              |
+                                 v                                                                              |
+                               { Input slip gaji baru? } --[Ya]--> [ Isi proyek Selesai, diproses, ] <----+     |
+                                 | [Tidak]                         [ tukang Aktif, total_gaji & catatan ] |     |
+                                 |                                   |                                    |     |
+                                 |                                   v                                    |     |
+                                 |                                 { Valid & non-duplikat? } --[Tidak]----+     |
+                                 |                                   | [Ya]                                     |
+                                 |                                   v                                          |
+                                 |                                 [ Simpan GAJ-XXXXXX ke D10 ]                 |
+                                 +<----------------------------------+                                          |
+                                 v                                                                              |
+                               { Filter status bayar rekap? } --[Ya]--> [ Filter Semua/Belum/Dibayar ] ----+    |
+                                 | [Tidak] <---------------------------------------------------------------+    |
+                                 v                                                                              |
+                               { Ubah nominal / catatan slip? } --[Ya]--> { Masih Belum Dibayar? }              |
+                                 | [Tidak]                                  |--[Ya]--> [ Edit inline ] ----+    |
+                                 +<-----------------------------------------+--[Tidak]---------------------+    |
+                                 v                                          (lanjut ke Tanya Tandai Dibayar)    |
+                               { Tandai slip sebagai Dibayar? } --[Ya]--> { Masih Belum Dibayar? }              |
+                                 | [Tidak]                                  |--[Ya]--> [ Modal Dibayar ] --+    |
+                                 +<-----------------------------------------+--[Tidak]---------------------+    |
+                                 v                                          (lanjut ke Tanya Unduh PDF)         |
+                               { Unduh Slip Gaji PDF? } --[Ya]--> [ Unduh Slip Gaji PDF individual ] -----------+
+                                 | [Tidak] ---------------------------------------------------------------------+
+```
+
 ### 4.3.6 Pengadaan & Pemantauan Stok (`FR-05`)
 Sistem menampilkan peringatan stok kritis (`stok_sisa <= batas_minimum`) pada *badge sidebar*, *Dashboard*, dan `/pengadaan` → Pengguna dapat memilih **`+ Buat Pengadaan Stok Kritis`** (`/pengadaan/create?kritis=1`) atau **`+ Buat Pengadaan Baru`** → Simpan `PGD-XXXXXX` (`Dipesan`) → Pada detail (`/pengadaan/{id}`), pengguna melalui urutan pertanyaan keputusan untuk **Unduh Daftar Pesanan PDF**, **`Konfirmasi Barang Diterima (+ Stok)`** (beserta cek peringatan margin negatif), atau **`Batalkan Pengadaan`** (khusus `Superadmin`) hingga **Selesai**.
 
@@ -1379,6 +1890,43 @@ flowchart TD
     TanyaBatalPgd -->|"Tidak"| Selesai
 ```
 
+**Versi Diagram Teks (ASCII) 4.3.6:**
+
+```text
+( Mulai: Pantau stok & buka /pengadaan )
+  |
+  v
+{ Ada stok kritis & klik Buat Pengadaan Stok Kritis? }
+  |--[Ya]----> [ Buka /pengadaan/create?kritis=1; sesuaikan baris ] --+
+  +--[Tidak]-> [ Klik + Buat Pengadaan Baru /pengadaan/create ] ------+
+                                                                      v
+[ Pilih Supplier, tanggal_pesan <= hari ini, material distinct & Simpan ] <----+
+  |                                                                            |
+  v                                                                            |
+{ Validasi supplier, tanggal_pesan & distinct lolos? } --[Tidak]--> [ Galat ] -+
+  | [Ya]
+  v
+[ Buat PGD-XXXXXX status Dipesan & buka /pengadaan/id ]
+  |
+  v
+{ Unduh Daftar Pesanan PDF? } --------[Ya]--> [ Unduh PDF Daftar Pesanan ] --------+
+  | [Tidak] <----------------------------------------------------------------------+
+  v
+{ Konfirmasi barang diterima? } ------[Ya]--> { Status masih Dipesan? } --[Tidak]--> ( Selesai )
+  | [Tidak]                                     | [Ya]                                  ^   ^
+  |                                             v                                       |   |
+  |                                           [ Modal -> Lock D11/D2, Diterima, +stok ] |   |
+  |                                             |                                       |   |
+  |                                             v                                       |   |
+  |                                           { harga_beli > harga_jual? }              |   |
+  |                                             |--[Ya]----> [ Peringatan Margin ] -----+   |
+  |                                             +--[Tidak]-> [ Notif Stok Bertambah ] --+   |
+  v                                                                                         |
+{ Batalkan pesanan pengadaan? } ------[Ya]--> { Superadmin & status Dipesan? }              |
+  | [Tidak]                                     |--[Ya]----> [ Modal -> Dibatalkan ] -------+
+  +---------------------------------------------+--[Tidak]----------------------------------+
+```
+
 ### 4.3.7 Pelaporan Operasional (`FR-06`, Khusus `Superadmin`)
 Hanya dapat diakses oleh **`Superadmin`** (`/laporan`; `Admin` ditolak `403`) → Pilih rentang `Dari Tanggal` dan `Sampai Tanggal` (`sampai >= dari`) → Tampilkan 4 kartu KPI dan 4 tabel rekap → Pengguna memilih untuk mengubah periode laporan atau mengunduh **Laporan Operasional PDF** hingga **Selesai**.
 
@@ -1400,6 +1948,28 @@ flowchart TD
     KlikPDF -->|"Ya"| PDFLap["Render & unduh laporan-operasional-dari-sd-sampai.pdf"]
     PDFLap --> Selesai
     KlikPDF -->|"Tidak"| Selesai
+```
+
+**Versi Diagram Teks (ASCII) 4.3.7:**
+
+```text
+( Mulai: Buka /laporan ) -> { Peran Superadmin? } --[Tidak]--> [ Ditolak HTTP 403 Forbidden ] --> ( Selesai )
+                              | [Ya]                                                                 ^
+                              v                                                                      |
+                            [ Isi Dari Tanggal & Sampai Tanggal lalu klik Tampilkan ] <------+       |
+                              |                                                              |       |
+                              v                                                              |       |
+                            { Sampai Tanggal >= Dari Tanggal? } --[Tidak]--> [ Galat tgl ] --+       |
+                              | [Ya]                                                         |       |
+                              v                                                              |       |
+                            [ Tampilkan 4 Kartu KPI & 4 Tabel Rekap Web ]                    |       |
+                              |                                                              |       |
+                              v                                                              |       |
+                            { Ubah rentang tanggal laporan? } --[Ya]-------------------------+       |
+                              | [Tidak]                                                              |
+                              v                                                                      |
+                            { Unduh Laporan PDF? } --[Ya]--> [ Unduh laporan-operasional PDF ] ------+
+                              | [Tidak] -------------------------------------------------------------+
 ```
 
 ## 4.4 Aksesibilitas (WCAG 2.1 Level AA)
